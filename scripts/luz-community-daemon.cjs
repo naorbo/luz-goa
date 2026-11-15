@@ -108,11 +108,54 @@ try {
   console.warn(`[Storage] node:sqlite fallback to JSONL only: ${e.message}`);
 }
 
-// Session resolution (Local folder or base64 cloud environment variable)
+// Session resolution (Supports: LUZ_WA_CREDS_B64, Secret Files, LUZ_WA_SESSION_GZ_B64, or local folder)
 function resolveSessionDir() {
+  const cloudDir = path.resolve('.wa-luz-session-cloud');
+
+  // 1. Ultra-lightweight creds string (1.8 KB) — immune to bash ARG_MAX
+  const credsB64 = process.env.LUZ_WA_CREDS_B64 || process.env.WA_CREDS_B64;
+  if (credsB64) {
+    if (fs.existsSync(cloudDir)) fs.rmSync(cloudDir, { recursive: true, force: true });
+    fs.mkdirSync(cloudDir, { recursive: true });
+    const jsonStr = Buffer.from(credsB64.trim(), 'base64').toString('utf8');
+    fs.writeFileSync(path.join(cloudDir, 'creds.json'), jsonStr, 'utf8');
+    console.log(`[Session] Loaded WhatsApp creds from LUZ_WA_CREDS_B64 into ${cloudDir}`);
+    return cloudDir;
+  }
+
+  // 2. Secret file on disk (Render Secret Files /etc/secrets/)
+  const secretCandidates = [
+    '/etc/secrets/creds.json',
+    path.resolve('.wa-luz-creds.json'),
+    '/etc/secrets/session.b64',
+    '/etc/secrets/.wa-luz-session.b64',
+  ];
+  for (const s of secretCandidates) {
+    if (fs.existsSync(s)) {
+      if (s.endsWith('.json')) {
+        if (fs.existsSync(cloudDir)) fs.rmSync(cloudDir, { recursive: true, force: true });
+        fs.mkdirSync(cloudDir, { recursive: true });
+        fs.copyFileSync(s, path.join(cloudDir, 'creds.json'));
+        console.log(`[Session] Loaded WhatsApp creds from secret file ${s}`);
+        return cloudDir;
+      }
+      if (s.endsWith('.b64')) {
+        const raw = fs.readFileSync(s, 'utf8').trim();
+        if (fs.existsSync(cloudDir)) fs.rmSync(cloudDir, { recursive: true, force: true });
+        fs.mkdirSync(cloudDir, { recursive: true });
+        const tarPath = path.resolve('.wa-cloud.tar.gz');
+        fs.writeFileSync(tarPath, Buffer.from(raw, 'base64'));
+        execSync(`tar -xzf "${tarPath}" -C "${cloudDir}"`);
+        fs.rmSync(tarPath, { force: true });
+        console.log(`[Session] Unpacked LUZ session from secret file ${s}`);
+        return cloudDir;
+      }
+    }
+  }
+
+  // 3. Fallback to full tar.gz base64 string
   const rawB64 = process.env.LUZ_WA_SESSION_GZ_B64 || process.env.WA_SESSION_GZ_B64;
   if (rawB64) {
-    const cloudDir = path.resolve('.wa-luz-session-cloud');
     if (fs.existsSync(cloudDir)) fs.rmSync(cloudDir, { recursive: true, force: true });
     fs.mkdirSync(cloudDir, { recursive: true });
     const tarPath = path.resolve('.wa-cloud.tar.gz');
@@ -123,6 +166,7 @@ function resolveSessionDir() {
     return cloudDir;
   }
 
+  // 4. Local folder
   const localCandidates = [
     path.resolve('.wa-luz-session'),
     path.resolve('c:/Antigravity/GOA/.wa-luz-session'),
