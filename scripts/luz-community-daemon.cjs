@@ -520,7 +520,11 @@ async function startDaemon() {
   sock.ev.on('creds.update', saveCreds);
 
   sock.ev.on('connection.update', (update) => {
-    const { connection, lastDisconnect } = update;
+    const { connection, lastDisconnect, qr } = update;
+    if (qr) {
+      connectionStatus = 'waiting_qr_scan';
+      console.log('⚠️ [WhatsApp] Creds not recognized or expired, QR code generated.');
+    }
     if (connection === 'open') {
       reconnectAttempts = 0;
       connectionStatus = 'connected';
@@ -528,9 +532,9 @@ async function startDaemon() {
       console.log(`\n✅ [WhatsApp Daemon Online] Connected as: ${sock.user?.id || 'LUZ Session'}`);
       console.log(`📡 Ready & actively capturing community messages 24/7...\n`);
     } else if (connection === 'close') {
-      connectionStatus = 'disconnected';
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+      connectionStatus = shouldReconnect ? `reconnecting_${statusCode || 'err'}` : 'logged_out';
       console.log(`⚠️ Connection closed. Status: ${statusCode}. Reconnecting: ${shouldReconnect}`);
       if (shouldReconnect) {
         reconnectAttempts++;
