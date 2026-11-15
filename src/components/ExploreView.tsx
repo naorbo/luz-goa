@@ -126,8 +126,25 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
     });
   };
 
+  const [showPastDates, setShowPastDates] = useState(false);
+
+  const todayIstDateStr = useMemo(() => {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  }, []);
+
   const filteredEntities = useMemo(() => {
     return entities.filter((item) => {
+      if (!showPastDates) {
+        if (item.date && item.date < todayIstDateStr) return false;
+        if (item.type === 'rental' && item.availableTo && item.availableTo < todayIstDateStr) {
+          return false;
+        }
+      }
       if (selectedType !== 'all') {
         if (selectedType === 'service') {
           if (item.type !== 'service' && item.type !== 'workshop') return false;
@@ -151,7 +168,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       }
       return true;
     });
-  }, [entities, selectedType, selectedArea, searchQuery]);
+  }, [entities, selectedType, selectedArea, searchQuery, showPastDates, todayIstDateStr]);
 
   // Helper to resolve which day(s) of week (0..6) an event/workshop/service occurs on
   const getEntityDaysOfWeek = (item: LuzEntity): number[] => {
@@ -169,8 +186,6 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
     return [1];
   };
 
-  const [showPastDates, setShowPastDates] = useState(false);
-
   // Group all non-rental events chronologically by exact date
   const chronologicalDayGroups = useMemo(() => {
     return buildChronologicalDateGroups(filteredEntities);
@@ -183,8 +198,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
 
   const visibleStripDayGroups = useMemo(() => {
     if (showPastDates) return chronologicalDayGroups;
-    const upcoming = chronologicalDayGroups.filter((g) => !g.isPast);
-    return upcoming.length > 0 ? upcoming : chronologicalDayGroups;
+    return chronologicalDayGroups.filter((g) => !g.isPast);
   }, [chronologicalDayGroups, showPastDates]);
 
   const displayDayGroups = useMemo(() => {

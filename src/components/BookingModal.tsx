@@ -36,6 +36,12 @@ import {
   hasValidPublisherPhone,
   resolveProviderContactLang,
 } from '../utils/referralAndAlerts';
+import {
+  getNextAvailableSlotLabel,
+  getTodayIstDateStr,
+  getUpcomingAvailabilityDays,
+  hasSelfBookingAvailability,
+} from '../utils/availabilityEngine';
 
 interface BookingModalProps {
   entity: LuzEntity | null;
@@ -51,15 +57,6 @@ interface BookingModalProps {
     event: Omit<ClickAnalyticsEvent, 'id' | 'sessionId' | 'timestamp' | 'environment'>
   ) => void;
 }
-
-const UPCOMING_DATES = [
-  { date: '2026-10-26', labelHe: 'ב׳ 26/10', labelEn: 'Mon Oct 26' },
-  { date: '2026-10-27', labelHe: 'ג׳ 27/10', labelEn: 'Tue Oct 27' },
-  { date: '2026-10-28', labelHe: 'ד׳ 28/10', labelEn: 'Wed Oct 28' },
-  { date: '2026-10-29', labelHe: 'ה׳ 29/10', labelEn: 'Thu Oct 29' },
-  { date: '2026-10-30', labelHe: 'ו׳ 30/10', labelEn: 'Fri Oct 30' },
-  { date: '2026-10-31', labelHe: 'ש׳ 31/10', labelEn: 'Sat Oct 31' },
-];
 
 export const BookingModal: React.FC<BookingModalProps> = ({
   entity,
@@ -79,22 +76,56 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const location = isHe ? entity.locationDetailsHe : entity.locationDetailsEn;
   const hostDisplay = isHe ? entity.hostName : entity.hostNameEn || entity.hostName;
   const hasValidHostPhone = hasValidPublisherPhone(entity);
+  const supportsSlotBooking = hasSelfBookingAvailability(entity);
+
+  const availabilityDays = useMemo(() => {
+    if (!supportsSlotBooking) return [];
+    return getUpcomingAvailabilityDays(entity, {
+      fixedDate: entity.type === 'event' ? entity.date : undefined,
+    });
+  }, [entity, supportsSlotBooking]);
+
+  const nextAvailable = useMemo(
+    () => (supportsSlotBooking ? getNextAvailableSlotLabel(entity, isHe) : null),
+    [entity, supportsSlotBooking, isHe]
+  );
+
+  const firstOpenDay = useMemo(
+    () => availabilityDays.find((d) => d.openCount > 0) || availabilityDays[0],
+    [availabilityDays]
+  );
 
   const [customerName, setCustomerName] = useState(defaultUserName);
   const [customerPhone, setCustomerPhone] = useState(defaultUserPhone);
   const [participantsCount, setParticipantsCount] = useState(1);
-  const [selectedDate, setSelectedDate] = useState(entity.date || UPCOMING_DATES[0].date);
-  const [selectedSlot, setSelectedSlot] = useState(
-    entity.timeSlots && entity.timeSlots.length > 0 ? entity.timeSlots[0] : entity.startTime || '17:00'
+  const [selectedDate, setSelectedDate] = useState(
+    () => firstOpenDay?.date || entity.date || getTodayIstDateStr()
   );
-  const [rentalFrom, setRentalFrom] = useState('2026-11-01');
-  const [rentalTo, setRentalTo] = useState('2026-11-08');
+  const [selectedSlot, setSelectedSlot] = useState(
+    () =>
+      firstOpenDay?.slots.find((s) => s.available)?.time ||
+      (entity.timeSlots && entity.timeSlots.length > 0
+        ? entity.timeSlots[0]
+        : entity.startTime || '17:00')
+  );
+  const [rentalFrom, setRentalFrom] = useState(() => getTodayIstDateStr());
+  const [rentalTo, setRentalTo] = useState(() => getTodayIstDateStr());
   const [reminderChannel, setReminderChannel] = useState<'whatsapp' | 'calendar_ics' | 'both'>('both');
   const [notes, setNotes] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [referralNonce, setReferralNonce] = useState(1);
   const [confirmedRefCode, setConfirmedRefCode] = useState('');
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (supportsSlotBooking && firstOpenDay) {
+      setSelectedDate(firstOpenDay.date);
+      const firstOpenSlot = firstOpenDay.slots.find((s) => s.available)?.time;
+      if (firstOpenSlot) setSelectedSlot(firstOpenSlot);
+    } else if (entity?.date) {
+      setSelectedDate(entity.date);
+    }
+  }, [entity?.id]);
 
   const handleShare = async (wasRegistered = false) => {
     const scheduleSummary =
@@ -205,11 +236,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const modalRefCode = generateLuzReferralCode(entity.id, referralNonce);
 
-  // Check if selected slot is already booked for hourly services
+  // Check if selected slot is already booked for self-booking slots (services & events with availability)
   const bookedForDate = useMemo(() => {
-    if (entity.type !== 'service' || !entity.bookedSlots) return [];
+    if (!supportsSlotBooking || !entity.bookedSlots) return [];
     return entity.bookedSlots[selectedDate] || [];
-  }, [entity, selectedDate]);
+  }, [entity, selectedDate, supportsSlotBooking]);
 
   // Calculate rental nights, price, and date conflict
   const rentalCalculation = useMemo(() => {
@@ -240,7 +271,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (entity.type === 'rental' && rentalCalculation.conflict) return;
-    if (entity.type === 'service' && bookedForDate.includes(selectedSlot)) return;
+    if (supportsSlotBooking && bookedForDate.includes(selectedSlot)) return;
 
     const bookingRef = createBookingReferralCode();
     setConfirmedRefCode(bookingRef);
@@ -275,7 +306,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     const actionType: ReferralActionType =
       entity.type === 'rental'
         ? 'rental_booking'
-        : entity.type === 'service'
+        : supportsSlotBooking
         ? 'slot_booking'
         : 'event_rsvp';
 
@@ -409,6 +440,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                             : `${selectedDate} ${selectedSlot}`,
                       }
                     )}
+                    onClick={() =>
+                      onTrackClick?.({
+                        eventType: 'whatsapp_direct_click',
+                        targetId: entity.id,
+                        targetTitleHe: entity.titleHe,
+                        targetTitleEn: entity.titleEn,
+                        targetType: entity.type === 'service' ? 'business' : 'event',
+                        categoryOrType: entity.type,
+                        area: entity.area,
+                        providerOrHostName: hostDisplay,
+                        providerPhone: entity.hostPhone,
+                        metadata: {
+                          referralCode: confirmedRefCode,
+                          postBooking: true,
+                        },
+                      })
+                    }
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-terracotta-500 text-white text-sm font-semibold hover:bg-terracotta-600 transition-colors"
@@ -592,70 +640,126 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </div>
 
               {/* ENTITY-SPECIFIC SCHEDULING CONTROLS */}
-              {entity.type === 'service' && (
+              {supportsSlotBooking && (
                 <div className="p-4 rounded-xl bg-sand-100 border border-sand-300 space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-semibold text-sm text-canopy-900 flex items-center gap-2">
                       <Clock className="w-4 h-4 text-terracotta-500" />
                       {isHe
-                        ? 'בחירת תאריך ומשבצת שעה פנויה (סנכרון יומן ספק)'
-                        : 'Select Date & Available Time Slot (Provider Calendar)'}
+                        ? 'בחירת תאריך ומשבצת שעה פנויה (יומן זמינות חי)'
+                        : 'Select Date & Available Time Slot (Live Calendar)'}
                     </h3>
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-canopy-800 text-ochre-400 font-medium">
-                      {entity.slotDurationMinutes || 60} {isHe ? 'דק׳' : 'min'}
-                    </span>
-                  </div>
-
-                  {/* Date Pills */}
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                    {UPCOMING_DATES.map((d) => {
-                      const active = selectedDate === d.date;
-                      return (
-                        <button
-                          key={d.date}
-                          type="button"
-                          onClick={() => setSelectedDate(d.date)}
-                          className={`py-2 px-2 rounded-lg text-xs font-medium transition-colors tabular-nums ${
-                            active
-                              ? 'bg-canopy-800 text-sand-50 shadow-sm'
-                              : 'bg-white text-canopy-700 border border-sand-300 hover:border-canopy-600'
-                          }`}
-                        >
-                          {isHe ? d.labelHe : d.labelEn}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Time Slots */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-canopy-600">
-                      {isHe ? 'משבצות זמן:' : 'Time Slots:'}
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {(entity.timeSlots || ['09:00', '11:00', '15:00', '17:00']).map((slot) => {
-                        const isTaken = bookedForDate.includes(slot);
-                        const isSelected = selectedSlot === slot && !isTaken;
-                        return (
-                          <button
-                            key={slot}
-                            type="button"
-                            disabled={isTaken}
-                            onClick={() => setSelectedSlot(slot)}
-                            className={`px-3.5 py-2 rounded-lg text-xs font-semibold tabular-nums transition-colors ${
-                              isTaken
-                                ? 'bg-sand-200 text-canopy-500/50 line-through cursor-not-allowed'
-                                : isSelected
-                                ? 'bg-terracotta-500 text-white shadow-sm'
-                                : 'bg-white text-canopy-800 border border-sand-300 hover:border-terracotta-500'
-                            }`}
-                          >
-                            {slot} {isTaken ? (isHe ? '(תפוס)' : '(Booked)') : ''}
-                          </button>
-                        );
-                      })}
+                    <div className="flex items-center gap-1.5">
+                      {nextAvailable && (
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-semibold">
+                          {nextAvailable.label}
+                        </span>
+                      )}
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-canopy-800 text-ochre-400 font-medium tabular-nums">
+                        {entity.availability?.slotDurationMinutes || entity.slotDurationMinutes || 60}{' '}
+                        {isHe ? 'דק׳' : 'min'}
+                      </span>
                     </div>
                   </div>
+
+                  {/* Dynamic IST Date Strip */}
+                  {availabilityDays.length === 0 ? (
+                    <div className="p-3 rounded-lg bg-white border border-sand-200 text-xs text-muted text-center">
+                      {isHe
+                        ? 'אין כרגע משבצות פנויות בטווח הקרוב. נסו לפנות ישירות למארח בוואטסאפ.'
+                        : 'No open slots found in the upcoming window. Try contacting the host via WhatsApp.'}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {availabilityDays.map((day) => {
+                          const active = selectedDate === day.date;
+                          const hasOpen = day.openCount > 0;
+                          return (
+                            <button
+                              key={day.date}
+                              type="button"
+                              onClick={() => {
+                                setSelectedDate(day.date);
+                                const firstOpen = day.slots.find((s) => s.available)?.time;
+                                if (firstOpen) setSelectedSlot(firstOpen);
+                              }}
+                              className={`shrink-0 min-w-[82px] py-2 px-2.5 rounded-xl text-xs font-medium transition-colors tabular-nums flex flex-col items-center gap-0.5 ${
+                                active
+                                  ? 'bg-canopy-800 text-sand-50 shadow-sm'
+                                  : hasOpen
+                                  ? 'bg-white text-canopy-700 border border-sand-300 hover:border-canopy-600'
+                                  : 'bg-sand-200/70 text-canopy-500/60 border border-sand-200'
+                              }`}
+                            >
+                              <span className="font-bold">
+                                {isHe ? day.labelHe : day.labelEn}
+                              </span>
+                              <span
+                                className={`text-[10px] ${
+                                  active
+                                    ? 'text-ochre-300'
+                                    : hasOpen
+                                    ? 'text-emerald-700'
+                                    : 'text-canopy-500/70'
+                                }`}
+                              >
+                                {hasOpen
+                                  ? `${day.openCount} ${isHe ? 'פנויים' : 'open'}`
+                                  : isHe
+                                  ? 'מלא'
+                                  : 'Full'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Time Slots for Selected Day */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-canopy-600">
+                          {isHe
+                            ? `משבצות זמן לתאריך ${selectedDate}:`
+                            : `Time Slots for ${selectedDate}:`}
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          {(
+                            availabilityDays.find((d) => d.date === selectedDate)?.slots || []
+                          ).map((slot) => {
+                            const disabled = !slot.available;
+                            const isSelected = selectedSlot === slot.time && slot.available;
+                            return (
+                              <button
+                                key={slot.time}
+                                type="button"
+                                disabled={disabled}
+                                onClick={() => setSelectedSlot(slot.time)}
+                                className={`px-3 py-2 rounded-lg text-xs font-semibold tabular-nums transition-colors ${
+                                  disabled
+                                    ? 'bg-sand-200 text-canopy-500/50 line-through cursor-not-allowed'
+                                    : isSelected
+                                    ? 'bg-terracotta-500 text-white shadow-sm'
+                                    : 'bg-white text-canopy-800 border border-sand-300 hover:border-terracotta-500'
+                                }`}
+                              >
+                                {slot.time}
+                                {slot.endTime ? `–${slot.endTime}` : ''}{' '}
+                                {slot.isBooked
+                                  ? isHe
+                                    ? '(תפוס)'
+                                    : '(Booked)'
+                                  : slot.isPast
+                                  ? isHe
+                                    ? '(עבר)'
+                                    : '(Past)'
+                                  : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
 

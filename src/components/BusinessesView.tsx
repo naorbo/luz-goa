@@ -32,22 +32,28 @@ import {
   GoaArea,
   Language,
   AppEnvironment,
+  AvailabilityConfig,
   BookingRecord,
   LeadReferralEvent,
   ReferralActionType,
   ClickAnalyticsEvent,
   LuzEntity,
 } from '../types/luz';
-import { downloadIcsFile, buildGoogleCalendarUrl } from '../utils/calendarAndParser';
 import {
-  appendLuzAttributionParams,
   buildBusinessBookingConfirmationWaUrl,
   buildBusinessWhatsAppReferralUrl,
   createBookingReferralCode,
   generateLuzReferralCode,
   resolveProviderContactLang,
 } from '../utils/referralAndAlerts';
+import {
+  getNextAvailableSlotLabel,
+  getTodayIstDateStr,
+  hasSelfBookingAvailability,
+} from '../utils/availabilityEngine';
 import { BusinessProfileModal } from './BusinessProfileModal';
+import { CalendlySlotPicker } from './CalendlySlotPicker';
+import { AvailabilityConfigurator } from './AvailabilityConfigurator';
 
 interface BusinessesViewProps {
   businesses: CommunityBusiness[];
@@ -58,6 +64,7 @@ interface BusinessesViewProps {
   defaultUserName: string;
   defaultUserPhone: string;
   onAddBusiness: (biz: CommunityBusiness) => void;
+  onUpdateBusiness?: (biz: CommunityBusiness) => void;
   onBookBusinessSlot: (
     businessId: string,
     booking: Omit<BookingRecord, 'id' | 'createdAt' | 'status'>
@@ -154,15 +161,6 @@ export const BUSINESS_CATEGORIES: Array<{
   },
 ];
 
-const UPCOMING_DATES = [
-  { date: '2026-10-26', labelHe: 'ב׳ 26/10', labelEn: 'Mon Oct 26' },
-  { date: '2026-10-27', labelHe: 'ג׳ 27/10', labelEn: 'Tue Oct 27' },
-  { date: '2026-10-28', labelHe: 'ד׳ 28/10', labelEn: 'Wed Oct 28' },
-  { date: '2026-10-29', labelHe: 'ה׳ 29/10', labelEn: 'Thu Oct 29' },
-  { date: '2026-10-30', labelHe: 'ו׳ 30/10', labelEn: 'Fri Oct 30' },
-  { date: '2026-10-31', labelHe: 'ש׳ 31/10', labelEn: 'Sat Oct 31' },
-];
-
 export const BusinessesView: React.FC<BusinessesViewProps> = ({
   businesses,
   entities = [],
@@ -172,6 +170,7 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
   defaultUserName,
   defaultUserPhone,
   onAddBusiness,
+  onUpdateBusiness,
   onBookBusinessSlot,
   onTrackReferral,
   onSwitchToTest,
@@ -190,6 +189,22 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
   const [activeBusiness, setActiveBusiness] = useState<CommunityBusiness | null>(null);
   const [profileBusiness, setProfileBusiness] = useState<CommunityBusiness | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+
+  const liveActiveBusiness = useMemo(
+    () =>
+      activeBusiness
+        ? businesses.find((b) => b.id === activeBusiness.id) || activeBusiness
+        : null,
+    [activeBusiness, businesses]
+  );
+
+  const liveProfileBusiness = useMemo(
+    () =>
+      profileBusiness
+        ? businesses.find((b) => b.id === profileBusiness.id) || profileBusiness
+        : null,
+    [profileBusiness, businesses]
+  );
 
   // Deep Link support (?biz=prod-biz-the-mount-canacona or ?biz=mount)
   React.useEffect(() => {
@@ -211,12 +226,6 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
 
   // Booking inside Business Modal
   const [selectedOfferId, setSelectedOfferId] = useState<string>('');
-  const [selectedDate, setSelectedDate] = useState(UPCOMING_DATES[0].date);
-  const [selectedSlot, setSelectedSlot] = useState('10:00');
-  const [customerName, setCustomerName] = useState(defaultUserName);
-  const [customerPhone, setCustomerPhone] = useState(defaultUserPhone);
-  const [bookingConfirmed, setBookingConfirmed] = useState(false);
-  const [lastBookingRef, setLastBookingRef] = useState<string>('');
 
   // New Business Form State
   const [newCategory, setNewCategory] = useState<BusinessCategory>('body_therapy');
@@ -232,7 +241,18 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
   const [newServiceTitle, setNewServiceTitle] = useState('');
   const [newServicePrice, setNewServicePrice] = useState<number>(1500);
   const [newServiceDuration, setNewServiceDuration] = useState<number>(60);
-  const [newSlotsText, setNewSlotsText] = useState('09:00, 11:00, 15:00, 17:00');
+  const [newSlotsText, setNewSlotsText] = useState('09:00, 10:15, 11:30, 15:00, 16:15, 17:30');
+  const [newAvailableDays, setNewAvailableDays] = useState<number[]>([0, 1, 2, 3, 4, 5]);
+  const [newAvailability, setNewAvailability] = useState<AvailabilityConfig>({
+    enabled: true,
+    slotDurationMinutes: 60,
+    bufferMinutes: 15,
+    bookingHorizonDays: 14,
+    defaultWindows: [
+      { start: '09:00', end: '13:00' },
+      { start: '15:00', end: '19:00' },
+    ],
+  });
 
   const filteredBusinesses = useMemo(() => {
     return businesses.filter((b) => {
@@ -312,12 +332,9 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
     setReferralNonce((n) => n + 1);
   };
 
-  const openBookingForBusiness = (biz: CommunityBusiness) => {
+  const openBookingForBusiness = (biz: CommunityBusiness, offerId?: string) => {
     setActiveBusiness(biz);
-    setSelectedOfferId(biz.servicesMenu[0]?.id || '');
-    setSelectedSlot(biz.timeSlots[0] || '10:00');
-    setBookingConfirmed(false);
-    setLastBookingRef('');
+    setSelectedOfferId(offerId || biz.servicesMenu[0]?.id || '');
 
     onTrackClick?.({
       eventType: 'business_card_click',
@@ -330,44 +347,6 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
       providerOrHostName: biz.ownerNameHe,
       providerPhone: biz.phone,
     });
-  };
-
-  const handleConfirmBusinessBooking = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeBusiness) return;
-
-    const offer: BusinessServiceOffer | undefined = activeBusiness.servicesMenu.find(
-      (s) => s.id === selectedOfferId
-    );
-    const titleHe = `${activeBusiness.businessNameHe}${offer ? ` — ${offer.nameHe}` : ''}`;
-    const titleEn = `${activeBusiness.businessNameEn}${offer ? ` — ${offer.nameEn}` : ''}`;
-    const bookingRef = createBookingReferralCode();
-    setLastBookingRef(bookingRef);
-
-    onBookBusinessSlot(activeBusiness.id, {
-      referralCode: bookingRef,
-      entityId: activeBusiness.id,
-      entityTitleHe: titleHe,
-      entityTitleEn: titleEn,
-      entityType: 'business',
-      customerName,
-      customerPhone,
-      participantsCount: 1,
-      selectedDate,
-      selectedSlot,
-      selectedServiceOffer: isHe ? offer?.nameHe : offer?.nameEn,
-      totalPrice: offer?.priceAmount || 0,
-      currency: offer?.priceCurrency || 'INR',
-      reminderChannel: 'both',
-    });
-
-    trackBusinessLead(activeBusiness, 'slot_booking', bookingRef, {
-      customerName,
-      customerPhone,
-      summary: `${offer?.nameHe || activeBusiness.specialtyHe} | ${selectedDate} בשעה ${selectedSlot}`,
-    });
-
-    setBookingConfirmed(true);
   };
 
   const handleCreateBusiness = (e: React.FormEvent) => {
@@ -383,6 +362,11 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
       transport_local: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&q=80&w=1000',
       pro_services: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=1000',
     };
+
+    const parsedSlots = newSlotsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
 
     const created: CommunityBusiness = {
       id: `biz-${Date.now()}`,
@@ -402,18 +386,16 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
       phone: newPhone,
       instagramHandle: newInstagram || undefined,
       imageUrl: defaultCategoryImages[newCategory],
-      availableDays: [1, 2, 3, 4, 5],
-      timeSlots: newSlotsText
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      availableDays: newAvailableDays,
+      timeSlots: parsedSlots,
+      availability: newAvailability,
       bookedSlots: {},
       servicesMenu: [
         {
           id: `srv-${Date.now()}`,
           nameHe: newServiceTitle || newSpecialtyHe || 'מפגש / שירות מלא',
           nameEn: newServiceTitle || newSpecialtyHe || 'Standard Session',
-          durationMinutes: newServiceDuration,
+          durationMinutes: newAvailability.slotDurationMinutes || newServiceDuration,
           priceAmount: newServicePrice,
           priceCurrency: 'INR',
         },
@@ -611,6 +593,9 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
             const catMeta = getCategoryMeta(biz.category);
             const CatIcon = catMeta.icon;
             const cardRefCode = generateLuzReferralCode(biz.id, referralNonce);
+            const nextSlot = hasSelfBookingAvailability(biz)
+              ? getNextAvailableSlotLabel(biz, isHe)
+              : null;
             return (
               <article
                 key={biz.id}
@@ -667,6 +652,12 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
                             : ' · Home visits available'
                           : ''}
                       </div>
+                      {nextSlot && (
+                        <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          <span>{nextSlot.label}</span>
+                        </div>
+                      )}
                     </div>
 
                     <p className="text-sm text-ink-2 leading-relaxed line-clamp-2">
@@ -731,7 +722,7 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
       )}
 
       {/* APPOINTMENT BOOKING MODAL FOR BUSINESS */}
-      {activeBusiness && (
+      {liveActiveBusiness && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-canopy-950/70 backdrop-blur-sm p-4 overflow-y-auto"
           onClick={() => setActiveBusiness(null)}
@@ -743,10 +734,10 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
             <div className="bg-canopy-900 text-sand-50 p-5 flex items-center justify-between">
               <div>
                 <div className="text-xs text-ochre-400 font-semibold">
-                  {isHe ? activeBusiness.specialtyHe : activeBusiness.specialtyEn}
+                  {isHe ? liveActiveBusiness.specialtyHe : liveActiveBusiness.specialtyEn}
                 </div>
                 <h3 className="font-display text-xl font-bold">
-                  {isHe ? activeBusiness.businessNameHe : activeBusiness.businessNameEn}
+                  {isHe ? liveActiveBusiness.businessNameHe : liveActiveBusiness.businessNameEn}
                 </h3>
               </div>
               <button
@@ -757,227 +748,83 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
               </button>
             </div>
 
-            <div className="p-6">
-              {bookingConfirmed ? (
-                <div className="text-center py-6 space-y-4">
-                  <div className="w-14 h-14 rounded-full bg-canopy-100 text-canopy-700 flex items-center justify-center mx-auto">
-                    <CheckCircle2 className="w-8 h-8" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <h4 className="font-display text-2xl font-bold text-canopy-900">
-                      {isHe ? 'התור שוריין בהצלחה!' : 'Appointment Confirmed!'}
-                    </h4>
-                    <p className="text-xs text-canopy-700">
-                      {isHe
-                        ? `נקבע עם ${activeBusiness.ownerNameHe} בתאריך ${selectedDate} בשעה ${selectedSlot}.`
-                        : `Booked with ${activeBusiness.ownerNameEn} on ${selectedDate} at ${selectedSlot}.`}
-                    </p>
-                    {lastBookingRef && (
-                      <div className="inline-block px-3 py-1 rounded-full bg-sand-200 text-canopy-900 font-mono text-xs font-bold tabular-nums">
-                        {isHe ? `מזהה הפניה מ-LUZ: #${lastBookingRef}` : `LUZ Ref: #${lastBookingRef}`}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap justify-center gap-2.5 pt-2">
-                    <a
-                      href={buildBusinessBookingConfirmationWaUrl(activeBusiness, {
-                        referralCode: lastBookingRef || 'LUZ-BOOK',
-                        serviceNameHe:
-                          activeBusiness.servicesMenu.find((s) => s.id === selectedOfferId)
-                            ?.nameHe || activeBusiness.specialtyHe,
-                        serviceNameEn:
-                          activeBusiness.servicesMenu.find((s) => s.id === selectedOfferId)
-                            ?.nameEn || activeBusiness.specialtyEn,
-                        selectedDate,
-                        selectedSlot,
-                        customerName,
-                        customerPhone,
-                      })}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-terracotta-500 text-white text-xs font-semibold hover:bg-terracotta-600 transition-colors"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      {isHe
-                        ? 'שליחת אישור התור לספק בוואטסאפ (ממותג LUZ)'
-                        : 'Send LUZ Booking to Provider on WhatsApp'}
-                    </a>
-                    <a
-                      href={buildGoogleCalendarUrl({
-                        title: `${isHe ? activeBusiness.businessNameHe : activeBusiness.businessNameEn}`,
-                        description: isHe ? activeBusiness.bioHe : activeBusiness.bioEn,
-                        location: isHe
-                          ? activeBusiness.locationDetailsHe
-                          : activeBusiness.locationDetailsEn,
-                        startDate: selectedDate,
-                        startTime: selectedSlot,
-                      })}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-canopy-800 text-sand-50 text-xs font-semibold"
-                    >
-                      <Calendar className="w-3.5 h-3.5 text-ochre-400" />
-                      Google Calendar
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadIcsFile({
-                          title: isHe
-                            ? activeBusiness.businessNameHe
-                            : activeBusiness.businessNameEn,
-                          description: isHe ? activeBusiness.bioHe : activeBusiness.bioEn,
-                          location: isHe
-                            ? activeBusiness.locationDetailsHe
-                            : activeBusiness.locationDetailsEn,
-                          startDate: selectedDate,
-                          startTime: selectedSlot,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-sand-300 text-canopy-800 text-xs font-semibold"
-                    >
-                      <Download className="w-3.5 h-3.5 text-terracotta-500" />
-                      .ics
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={handleConfirmBusinessBooking} className="space-y-4">
-                  {/* Select Service from Menu */}
-                  <div>
-                    <label className="block text-xs font-semibold text-canopy-800 mb-1.5">
-                      {isHe ? 'בחירת טיפול / שירות:' : 'Select Service:'}
-                    </label>
-                    <div className="space-y-2">
-                      {activeBusiness.servicesMenu.map((offer) => (
-                        <label
-                          key={offer.id}
-                          className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-xs ${
-                            selectedOfferId === offer.id
-                              ? 'bg-canopy-50 border-canopy-700'
-                              : 'bg-white border-sand-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="radio"
-                              name="offer"
-                              checked={selectedOfferId === offer.id}
-                              onChange={() => setSelectedOfferId(offer.id)}
-                            />
-                            <span className="font-semibold text-canopy-900">
-                              {isHe ? offer.nameHe : offer.nameEn}
-                            </span>
-                          </div>
-                          <span className="font-bold tabular-nums">
-                            {formatServiceOfferPrice(offer)}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
+            <div className="p-5 sm:p-6">
+              <CalendlySlotPicker
+                lang={lang}
+                itemTitleHe={liveActiveBusiness.businessNameHe}
+                itemTitleEn={liveActiveBusiness.businessNameEn}
+                locationHe={liveActiveBusiness.locationDetailsHe}
+                locationEn={liveActiveBusiness.locationDetailsEn}
+                availableDays={liveActiveBusiness.availableDays}
+                timeSlots={liveActiveBusiness.timeSlots}
+                bookedSlots={liveActiveBusiness.bookedSlots}
+                availability={liveActiveBusiness.availability}
+                servicesMenu={liveActiveBusiness.servicesMenu}
+                defaultServiceOfferId={selectedOfferId}
+                defaultUserName={defaultUserName}
+                defaultUserPhone={defaultUserPhone}
+                onConfirmSlotBooking={({
+                  selectedDate,
+                  selectedSlot,
+                  selectedServiceOffer,
+                  customerName,
+                  customerPhone,
+                  notes,
+                  referralCode,
+                }) => {
+                  const matchedOffer = liveActiveBusiness.servicesMenu.find(
+                    (s) =>
+                      s.nameHe === selectedServiceOffer ||
+                      s.nameEn === selectedServiceOffer ||
+                      s.id === selectedOfferId
+                  );
+                  const titleHe = `${liveActiveBusiness.businessNameHe}${
+                    matchedOffer ? ` — ${matchedOffer.nameHe}` : ''
+                  }`;
+                  const titleEn = `${liveActiveBusiness.businessNameEn}${
+                    matchedOffer ? ` — ${matchedOffer.nameEn}` : ''
+                  }`;
+                  const resolvedRef = referralCode || createBookingReferralCode();
 
-                  {/* Date & Slot */}
-                  <div>
-                    <label className="block text-xs font-semibold text-canopy-800 mb-1.5">
-                      {isHe ? 'בחירת יום:' : 'Select Day:'}
-                    </label>
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                      {UPCOMING_DATES.map((d) => (
-                        <button
-                          key={d.date}
-                          type="button"
-                          onClick={() => setSelectedDate(d.date)}
-                          className={`py-2 px-1.5 rounded-lg text-xs font-medium tabular-nums ${
-                            selectedDate === d.date
-                              ? 'bg-canopy-800 text-sand-50'
-                              : 'bg-white border border-sand-300 text-canopy-800'
-                          }`}
-                        >
-                          {isHe ? d.labelHe : d.labelEn}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  onBookBusinessSlot(liveActiveBusiness.id, {
+                    referralCode: resolvedRef,
+                    entityId: liveActiveBusiness.id,
+                    entityTitleHe: titleHe,
+                    entityTitleEn: titleEn,
+                    entityType: 'business',
+                    customerName,
+                    customerPhone,
+                    participantsCount: 1,
+                    selectedDate,
+                    selectedSlot,
+                    selectedServiceOffer: isHe
+                      ? matchedOffer?.nameHe || selectedServiceOffer
+                      : matchedOffer?.nameEn || selectedServiceOffer,
+                    totalPrice: matchedOffer?.priceAmount || 0,
+                    currency: matchedOffer?.priceCurrency || 'INR',
+                    reminderChannel: 'both',
+                    notes,
+                  });
 
-                  <div>
-                    <label className="block text-xs font-semibold text-canopy-800 mb-1.5">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-terracotta-500" />
-                        {isHe ? 'שעה פנויה:' : 'Available Time:'}
-                      </span>
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {activeBusiness.timeSlots.map((slot) => {
-                        const taken = (activeBusiness.bookedSlots[selectedDate] || []).includes(
-                          slot
-                        );
-                        return (
-                          <button
-                            key={slot}
-                            type="button"
-                            disabled={taken}
-                            onClick={() => setSelectedSlot(slot)}
-                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold tabular-nums ${
-                              taken
-                                ? 'bg-sand-200 text-canopy-500/50 line-through cursor-not-allowed'
-                                : selectedSlot === slot
-                                ? 'bg-terracotta-500 text-white'
-                                : 'bg-white border border-sand-300 text-canopy-800'
-                            }`}
-                          >
-                            {slot}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  trackBusinessLead(liveActiveBusiness, 'slot_booking', resolvedRef, {
+                    customerName,
+                    customerPhone,
+                    summary: `${matchedOffer?.nameHe || liveActiveBusiness.specialtyHe} | ${selectedDate} בשעה ${selectedSlot}`,
+                  });
 
-                  <div className="grid sm:grid-cols-2 gap-3 pt-1">
-                    <div>
-                      <label className="block text-xs font-medium text-canopy-700 mb-1">
-                        {isHe ? 'השם שלך' : 'Your Name'}
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        className="w-full rounded-lg border border-sand-300 bg-white px-3 py-2 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-canopy-700 mb-1">
-                        {isHe ? 'וואטסאפ לתזכורת' : 'WhatsApp Phone'}
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        value={customerPhone}
-                        onChange={(e) => setCustomerPhone(e.target.value)}
-                        className="w-full rounded-lg border border-sand-300 bg-white px-3 py-2 text-sm tabular-nums"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveBusiness(null)}
-                      className="px-4 py-2 rounded-xl text-xs font-medium text-canopy-700"
-                    >
-                      {isHe ? 'ביטול' : 'Cancel'}
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-5 py-2.5 rounded-xl bg-terracotta-500 text-white text-xs font-semibold hover:bg-terracotta-600"
-                    >
-                      {isHe ? 'אישור תור וקבלת תזכורת' : 'Confirm Appointment'}
-                    </button>
-                  </div>
-                </form>
-              )}
+                  return {
+                    whatsappUrl: buildBusinessBookingConfirmationWaUrl(liveActiveBusiness, {
+                      referralCode: resolvedRef,
+                      serviceNameHe: matchedOffer?.nameHe || liveActiveBusiness.specialtyHe,
+                      serviceNameEn: matchedOffer?.nameEn || liveActiveBusiness.specialtyEn,
+                      selectedDate,
+                      selectedSlot,
+                      customerName,
+                      customerPhone,
+                    }),
+                  };
+                }}
+              />
             </div>
           </div>
         </div>
@@ -1130,6 +977,22 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
               </div>
 
               <div>
+                <AvailabilityConfigurator
+                  lang={lang}
+                  availableDays={newAvailableDays}
+                  availability={newAvailability}
+                  onChange={(nextDays, nextAvail, nextLegacy) => {
+                    setNewAvailableDays(nextDays);
+                    setNewAvailability(nextAvail);
+                    setNewServiceDuration(nextAvail.slotDurationMinutes || 60);
+                    if (nextLegacy.length > 0) {
+                      setNewSlotsText(nextLegacy.join(', '));
+                    }
+                  }}
+                />
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-canopy-800 mb-1">
                   {isHe ? 'תיאור קצר וניסיון מקצועי' : 'Bio & Experience'}
                 </label>
@@ -1177,24 +1040,33 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
       )}
 
       {/* FULL BUSINESS PROFILE SHOWCASE MODAL */}
-      {profileBusiness && (
+      {liveProfileBusiness && (
         <BusinessProfileModal
-          business={profileBusiness}
+          business={liveProfileBusiness}
           lang={lang}
+          categoryLabel={(() => {
+            const meta = getCategoryMeta(liveProfileBusiness.category);
+            return isHe ? meta.labelHe : meta.labelEn;
+          })()}
           onClose={() => setProfileBusiness(null)}
           onBookSlot={(b, offerId) => {
             setProfileBusiness(null);
-            openBookingForBusiness(b);
-            if (offerId) setSelectedOfferId(offerId);
+            openBookingForBusiness(b, offerId);
           }}
+          onBookBusinessSlot={onBookBusinessSlot}
+          onUpdateBusiness={onUpdateBusiness}
+          isAdmin={isAdmin}
           defaultUserName={defaultUserName}
+          defaultUserPhone={defaultUserPhone}
+          onTrackReferral={onTrackReferral}
+          onTrackClick={onTrackClick}
           relatedEvents={entities.filter(
             (e) =>
-              (profileBusiness.id.includes('the-mount') &&
+              (liveProfileBusiness.id.includes('the-mount') &&
                 (e.id.includes('mount') ||
                   e.tags.some((t) => t.toLowerCase().includes('mount')) ||
                   e.locationDetailsEn?.toLowerCase().includes('mount'))) ||
-              e.titleEn.toLowerCase().includes(profileBusiness.businessNameEn.toLowerCase().slice(0, 8))
+              e.titleEn.toLowerCase().includes(liveProfileBusiness.businessNameEn.toLowerCase().slice(0, 8))
           )}
           onSelectEvent={(evt) => {
             setProfileBusiness(null);

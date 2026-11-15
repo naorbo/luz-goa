@@ -29,8 +29,11 @@ import {
   AudienceGroup,
   Language,
   AppEnvironment,
+  AvailabilityConfig,
   CustomFieldItem,
 } from '../types/luz';
+import { AvailabilityConfigurator } from './AvailabilityConfigurator';
+import { resolveAvailabilityConfig } from '../utils/availabilityEngine';
 
 interface EventsManagerViewProps {
   entities: LuzEntity[];
@@ -118,6 +121,15 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
   const [formLocationEn, setFormLocationEn] = useState('');
   const [formMapUrl, setFormMapUrl] = useState('');
   const [formWhatsappUrl, setFormWhatsappUrl] = useState('');
+  const [formAvailableDays, setFormAvailableDays] = useState<number[]>([0, 1, 2, 3, 4, 5]);
+  const [formLegacySlots, setFormLegacySlots] = useState<string[]>([]);
+  const [formAvailability, setFormAvailability] = useState<AvailabilityConfig>({
+    enabled: false,
+    slotDurationMinutes: 45,
+    bufferMinutes: 10,
+    bookingHorizonDays: 14,
+    defaultWindows: [{ start: '10:00', end: '14:00' }],
+  });
   const [formHostName, setFormHostName] = useState('צוות מרכז הנוער גואה');
   const [formHostPhone, setFormHostPhone] = useState('+972-52-478-0033');
   const [formPriceAmount, setFormPriceAmount] = useState<number>(0);
@@ -202,6 +214,15 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
     );
     setFormTags(presetYouth ? ['נוער', 'מרכז הנוער'] : ['אירוע קהילתי']);
     setFormCustomFields([]);
+    setFormAvailableDays([0, 1, 2, 3, 4, 5]);
+    setFormLegacySlots([]);
+    setFormAvailability({
+      enabled: false,
+      slotDurationMinutes: 45,
+      bufferMinutes: 10,
+      bookingHorizonDays: 14,
+      defaultWindows: [{ start: '10:00', end: '14:00' }],
+    });
     setIsEditorOpen(true);
   };
 
@@ -231,6 +252,11 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
     setFormImageUrl(item.imageUrl || '');
     setFormTags(item.tags || []);
     setFormCustomFields(item.customFields ? [...item.customFields] : []);
+    setFormAvailableDays(
+      item.availableDays && item.availableDays.length > 0 ? item.availableDays : [0, 1, 2, 3, 4, 5]
+    );
+    setFormLegacySlots(item.timeSlots || []);
+    setFormAvailability(resolveAvailabilityConfig(item));
     setIsEditorOpen(true);
   };
 
@@ -304,7 +330,12 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
         value: cf.value.trim(),
       }));
 
+    const existingEntity = editingEntityId
+      ? entities.find((item) => item.id === editingEntityId)
+      : undefined;
+
     const entityPayload: LuzEntity = {
+      ...(existingEntity || {}),
       id: editingEntityId || `evt-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       type: formType,
       titleHe: formTitleHe.trim(),
@@ -321,19 +352,36 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
       priceAmount: Number(formPriceAmount) || 0,
       priceCurrency: formPriceCurrency,
       audience: formAudience,
-      ingestionSource: 'web',
+      ingestionSource: existingEntity?.ingestionSource || 'web',
       imageUrl:
         formImageUrl.trim() ||
         'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&q=80&w=1000',
       tags: formTags.length > 0 ? formTags : [isHe ? 'אירוע' : 'Event'],
-      rsvpCount: 0,
+      rsvpCount: existingEntity?.rsvpCount ?? 0,
       date: formDate.trim() || undefined,
       dayOfWeek: calculatedDayOfWeek,
-      weekCycle: 'all',
+      weekCycle: existingEntity?.weekCycle || 'all',
       isYouthCenter: formIsYouthCenter,
       startTime: formStartTime.trim() || '16:30',
       endTime: formEndTime.trim() || undefined,
       customFields: cleanedCustomFields.length > 0 ? cleanedCustomFields : undefined,
+      availability: formAvailability.enabled ? formAvailability : undefined,
+      availableDays:
+        formAvailability.enabled || formType === 'service'
+          ? formAvailableDays
+          : existingEntity?.availableDays,
+      timeSlots:
+        formAvailability.enabled || formType === 'service'
+          ? formLegacySlots
+          : existingEntity?.timeSlots,
+      slotDurationMinutes:
+        formAvailability.enabled || formType === 'service'
+          ? formAvailability.slotDurationMinutes
+          : existingEntity?.slotDurationMinutes,
+      bookedSlots:
+        formAvailability.enabled || formType === 'service'
+          ? existingEntity?.bookedSlots || {}
+          : existingEntity?.bookedSlots,
       updatedAt: new Date().toISOString(),
     };
 
@@ -892,6 +940,19 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
                     ))}
                   </select>
                 </div>
+
+                <AvailabilityConfigurator
+                  lang={lang}
+                  availableDays={formAvailableDays}
+                  availability={formAvailability}
+                  titleHe="חלונות זמינות ותיאום סלוטים עצמאי לאירוע (Calendly)"
+                  titleEn="Event / Workshop Self-Booking Slots (Calendly)"
+                  onChange={(nextDays, nextAvail, nextLegacy) => {
+                    setFormAvailableDays(nextDays);
+                    setFormAvailability(nextAvail);
+                    setFormLegacySlots(nextLegacy);
+                  }}
+                />
               </div>
 
               {/* Location & Host */}

@@ -16,6 +16,11 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-15 | מערכת זמינות ותיאום תורים עצמאי בסגנון Calendly לעסקים ואירועים (`availabilityEngine.ts`, `AvailabilityConfigurator.tsx`, `CalendlySlotPicker.tsx`, `BusinessProfileModal.tsx`, `BusinessesView.tsx`, `BookingModal.tsx`, `ProviderView.tsx`, `EventsManagerView.tsx`, `firestore.rules`, `App.tsx`):**
+  - יצירת מנוע זמינות חי בזמן אמת (`Asia/Kolkata`) המחליף תאריכי אוקטובר קשיחים, כולל משך סשן (15–120 דק׳), זמני מעבר (Buffer), טווח ימים קדימה, ימים פעילים, חלונות שעות, ותאריכים חסומים.
+  - הוספת בונה זמינות חזותי (`AvailabilityConfigurator`) לעסקים חדשים/קיימים (כולל עריכה חיה מתוך דף הנחיתה של העסק), לספקי שירות ב-`ProviderView`, ולאירועים/סדנאות ב-`EventsManagerView`.
+  - הטמעת יומן תיאום עצמאי (`CalendlySlotPicker`) ישירות בדף הנחיתה של העסק (`BusinessProfileModal`), במודאל תיאום העסק (`BusinessesView`), ובתיאום אירועים/שירותים (`BookingModal`), עם נעילת משבצות ב-Firestore ומניעת הזמנה כפולה.
+  - עדכון `firestore.rules` (תמיכה ב-`spaces_cafes` ומפתח עד 45 שדות) ו-`App.tsx` (`handleUpdateBusiness` + סנכרון `bookedSlots` לאירועים/שירותים).
 - [x] **2026-11-13 | שדרוג ה-Daemon לענן (24/7 גם כשהמחשב סגור), שרת HTTP ו-Dockerfile (`Dockerfile`, `render.yaml`, `scripts/luz-community-daemon.cjs`):**
   - הטמעת שרת HTTP מובנה (`GET /health`, `GET /summary`, `GET /summary.json`) המציג סיכום יומי חי בדפדפן ומאפשר שמירת השרת ער ב-Free Tier.
   - תמיכה מלאה בטעינת סשן וואטסאפ מתוך משתנה סביבה (`LUZ_WA_SESSION_GZ_B64`) ללא תלות בקבצים מקומיים.

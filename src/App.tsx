@@ -463,12 +463,20 @@ export function App() {
         if (ent.id !== newBk.entityId) return ent;
         const updated = { ...ent, rsvpCount: ent.rsvpCount + record.participantsCount };
 
-        if (ent.type === 'service' && newBk.selectedDate && newBk.selectedSlot) {
+        if (
+          (ent.type === 'service' ||
+            ent.availability?.enabled ||
+            (ent.timeSlots && ent.timeSlots.length > 0)) &&
+          newBk.selectedDate &&
+          newBk.selectedSlot
+        ) {
           const prevSlots = ent.bookedSlots?.[newBk.selectedDate] || [];
-          updated.bookedSlots = {
-            ...(ent.bookedSlots || {}),
-            [newBk.selectedDate]: [...prevSlots, newBk.selectedSlot],
-          };
+          if (!prevSlots.includes(newBk.selectedSlot)) {
+            updated.bookedSlots = {
+              ...(ent.bookedSlots || {}),
+              [newBk.selectedDate]: [...prevSlots, newBk.selectedSlot],
+            };
+          }
         }
 
         if (ent.type === 'rental' && newBk.rentalFrom && newBk.rentalTo) {
@@ -607,6 +615,7 @@ export function App() {
         if (biz.id !== businessId) return biz;
         if (!newBk.selectedDate || !newBk.selectedSlot) return biz;
         const existing = biz.bookedSlots[newBk.selectedDate] || [];
+        if (existing.includes(newBk.selectedSlot)) return biz;
         const updatedBiz = {
           ...biz,
           bookedSlots: {
@@ -623,6 +632,22 @@ export function App() {
     if (updatedBizToSync) {
       void saveDocumentToFirestore(appEnv, 'businesses', updatedBizToSync);
     }
+  };
+
+  const handleUpdateBusiness = (updatedBiz: CommunityBusiness) => {
+    const sanitizedBiz: CommunityBusiness = {
+      ...updatedBiz,
+      businessNameHe: sanitizeInputText(updatedBiz.businessNameHe, 150),
+      ownerNameHe: sanitizeInputText(updatedBiz.ownerNameHe, 100),
+      bioHe: sanitizeInputText(updatedBiz.bioHe, 2000),
+    };
+    setStore((prev) => ({
+      ...prev,
+      businesses: prev.businesses.map((b) =>
+        b.id === sanitizedBiz.id ? sanitizedBiz : b
+      ),
+    }));
+    void saveDocumentToFirestore(appEnv, 'businesses', sanitizedBiz);
   };
 
   const handleUpdateNotificationConfig = (next: NotificationChannelsConfig) => {
@@ -1057,6 +1082,7 @@ export function App() {
             defaultUserName={userProfile.name}
             defaultUserPhone={userProfile.phone}
             onAddBusiness={handleAddBusiness}
+            onUpdateBusiness={handleUpdateBusiness}
             onBookBusinessSlot={handleBookBusinessSlot}
             onTrackReferral={handleTrackReferral}
             onSwitchToTest={() => handleSwitchEnvironment('test')}

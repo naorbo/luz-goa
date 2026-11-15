@@ -37,6 +37,23 @@ export type BusinessCategory =
   | 'transport_local'   // מוניות, ריקשות ושירותי דרך מקומיים
   | 'pro_services';     // ויזות וטיסות, עיצוב ושירותים מקצועיים
 
+export interface AvailabilityWindow {
+  start: string; // "HH:mm" e.g. "09:00"
+  end: string;   // "HH:mm" e.g. "13:00"
+}
+
+export interface AvailabilityConfig {
+  enabled: boolean;
+  slotDurationMinutes: number; // e.g., 30, 45, 60, 90
+  bufferMinutes?: number; // gap between sessions, e.g., 0, 10, 15
+  bookingHorizonDays?: number; // how many days ahead users can book (default 14)
+  minNoticeHours?: number; // minimum hours ahead for same-day slots (default 1)
+  defaultWindows?: AvailabilityWindow[]; // uniform hours on active days
+  weeklyWindows?: Record<number, AvailabilityWindow[]>; // per-weekday overrides 0..6
+  blockedDates?: string[]; // YYYY-MM-DD dates closed for booking
+  bookingMode?: 'instant' | 'request';
+}
+
 export interface BusinessServiceOffer {
   id: string;
   nameHe: string;
@@ -70,6 +87,7 @@ export interface CommunityBusiness {
   availableDays: number[]; // 0..6
   timeSlots: string[];
   bookedSlots: Record<string, string[]>;
+  availability?: AvailabilityConfig;
   servicesMenu: BusinessServiceOffer[];
   tags: string[];
   verifiedCommunityMember: boolean;
@@ -127,12 +145,13 @@ export interface LuzEntity {
   isBeitBina?: boolean;
   externalRegistrationUrl?: string;
 
-  // 3. Hourly Service / Community Space / Medical ('service')
+  // 3. Hourly Service / Calendly Availability ('service' | 'event' | 'workshop')
   serviceSubtype?: ServiceSubtype;
   slotDurationMinutes?: number;
   availableDays?: number[]; // e.g., [1, 2, 3, 4, 5]
   timeSlots?: string[]; // e.g., ["09:00", "10:30", "14:00", "16:30"]
   bookedSlots?: Record<string, string[]>; // { "2026-10-28": ["10:30"] }
+  availability?: AvailabilityConfig;
   calendarSyncStatus?: CalendarSyncStatus;
   bookingMode?: 'instant' | 'request';
 

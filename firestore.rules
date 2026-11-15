@@ -77,7 +77,7 @@ service cloud.firestore {
         && request.resource.data.priceAmount >= 0
         && request.resource.data.priceAmount <= 500000
         && request.resource.data.priceCurrency in ['INR', 'ILS', 'USD', 'FREE', 'CONTACT']
-        && request.resource.data.keys().size() <= 40;
+        && request.resource.data.keys().size() <= 45;
       allow update: if isValidEnv(env) && (
         isAdmin() ||
         // Customers booking a slot/range can only increment rsvpCount by 1..10 and update bookedSlots/bookedRanges
@@ -111,13 +111,14 @@ service cloud.firestore {
         && request.resource.data.id == businessId
         && request.resource.data.category in [
           'body_therapy', 'beauty_cosmetics', 'tattoo_art', 'fitness_martial',
-          'food_culinary', 'kids_education', 'transport_local', 'pro_services'
+          'food_culinary', 'kids_education', 'transport_local', 'pro_services',
+          'spaces_cafes'
         ]
         && isSafeString(request.resource.data.businessNameHe, 2, 160)
         && isSafeString(request.resource.data.ownerNameHe, 2, 100)
         && isValidPhone(request.resource.data.phone)
         && isValidGoaArea(request.resource.data.area)
-        && request.resource.data.keys().size() <= 35;
+        && request.resource.data.keys().size() <= 45;
       allow update: if isValidEnv(env) && (
         isAdmin() ||
         // Customers booking a business slot cannot modify phone, owner, or verified badge

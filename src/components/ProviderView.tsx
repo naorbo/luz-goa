@@ -25,6 +25,9 @@ import {
   enforceRateLimit,
   validateSafeImageUpload,
 } from '../utils/securityGuard';
+import { AvailabilityConfig } from '../types/luz';
+import { AvailabilityConfigurator } from './AvailabilityConfigurator';
+import { getTodayIstDateStr } from '../utils/availabilityEngine';
 
 interface ProviderViewProps {
   lang: Language;
@@ -76,18 +79,29 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
   const [audience, setAudience] = useState<AudienceGroup>('all');
 
   // Event & Workshop specific
-  const [date, setDate] = useState('2026-10-22');
+  const [date, setDate] = useState(() => getTodayIstDateStr());
   const [startTime, setStartTime] = useState('18:00');
   const [endTime, setEndTime] = useState('20:00');
   const [dayOfWeek, setDayOfWeek] = useState<number>(3);
   const [weekCycle, setWeekCycle] = useState<'all' | 'week_a' | 'week_b'>('all');
   const [maxCapacity, setMaxCapacity] = useState<number>(25);
 
-  // Hourly Service specific
+  // Hourly Service / Calendly Availability specific
   const [serviceSubtype, setServiceSubtype] = useState<ServiceSubtype>('provider');
   const [slotDurationMinutes, setSlotDurationMinutes] = useState<number>(60);
-  const [timeSlotsText, setTimeSlotsText] = useState('09:00, 10:30, 14:00, 16:30');
+  const [timeSlotsText, setTimeSlotsText] = useState('09:00, 10:15, 11:30, 15:00, 16:15, 17:30');
   const [calendarSyncStatus, setCalendarSyncStatus] = useState<'connected' | 'manual'>('connected');
+  const [availableDays, setAvailableDays] = useState<number[]>([0, 1, 2, 3, 4, 5]);
+  const [availabilityConfig, setAvailabilityConfig] = useState<AvailabilityConfig>({
+    enabled: false,
+    slotDurationMinutes: 60,
+    bufferMinutes: 15,
+    bookingHorizonDays: 14,
+    defaultWindows: [
+      { start: '09:00', end: '13:00' },
+      { start: '15:00', end: '19:00' },
+    ],
+  });
 
   // Property Rental specific (Naor's spec!)
   const [availableFrom, setAvailableFrom] = useState('2026-11-01');
@@ -193,16 +207,26 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
       dayOfWeek: type === 'workshop' ? dayOfWeek : undefined,
       weekCycle: type === 'workshop' ? weekCycle : undefined,
       serviceSubtype: type === 'service' ? serviceSubtype : undefined,
-      slotDurationMinutes: type === 'service' ? slotDurationMinutes : undefined,
-      availableDays: type === 'service' ? [1, 2, 3, 4, 5] : undefined,
+      slotDurationMinutes:
+        type === 'service' || availabilityConfig.enabled
+          ? availabilityConfig.slotDurationMinutes || slotDurationMinutes
+          : undefined,
+      availableDays:
+        type === 'service' || availabilityConfig.enabled ? availableDays : undefined,
       timeSlots:
-        type === 'service'
+        type === 'service' || availabilityConfig.enabled
           ? timeSlotsText
               .split(',')
               .map((s) => s.trim())
               .filter(Boolean)
           : undefined,
-      bookedSlots: type === 'service' ? {} : undefined,
+      availability:
+        type === 'service'
+          ? { ...availabilityConfig, enabled: true }
+          : availabilityConfig.enabled
+          ? availabilityConfig
+          : undefined,
+      bookedSlots: type === 'service' || availabilityConfig.enabled ? {} : undefined,
       calendarSyncStatus: type === 'service' ? calendarSyncStatus : undefined,
       bookingMode: 'instant',
       availableFrom: type === 'rental' ? availableFrom : undefined,
@@ -534,9 +558,25 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
             </div>
           )}
 
+          {(type === 'event' || type === 'workshop') && (
+            <AvailabilityConfigurator
+              lang={lang}
+              availableDays={availableDays}
+              availability={availabilityConfig}
+              titleHe="זמינות תיאום עצמאי באירוע / סדנה (אופציונלי)"
+              titleEn="Optional Self-Booking Slots for Event / Workshop"
+              onChange={(nextDays, nextAvail, nextLegacy) => {
+                setAvailableDays(nextDays);
+                setAvailabilityConfig(nextAvail);
+                setSlotDurationMinutes(nextAvail.slotDurationMinutes || 60);
+                if (nextLegacy.length > 0) setTimeSlotsText(nextLegacy.join(', '));
+              }}
+            />
+          )}
+
           {type === 'service' && (
             <div className="p-4 rounded-xl bg-ochre-50 border border-ochre-100 space-y-4">
-              <div className="grid sm:grid-cols-3 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-canopy-800 mb-1">
                     {isHe ? 'תת-קטגוריה' : 'Service Category'}
@@ -555,21 +595,6 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
                     <option value="medical">
                       {isHe ? 'רפואה ו-Wellness (זימון תור)' : 'Medical / Doctor Appointment'}
                     </option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-canopy-800 mb-1">
-                    {isHe ? 'משך משבצת (דקות)' : 'Slot Duration (min)'}
-                  </label>
-                  <select
-                    value={slotDurationMinutes}
-                    onChange={(e) => setSlotDurationMinutes(parseInt(e.target.value, 10))}
-                    className="w-full rounded-lg border border-sand-300 bg-white px-3 py-2 text-sm tabular-nums"
-                  >
-                    <option value={30}>30 {isHe ? 'דקות' : 'min'}</option>
-                    <option value={45}>45 {isHe ? 'דקות' : 'min'}</option>
-                    <option value={60}>60 {isHe ? 'דקות' : 'min'}</option>
-                    <option value={90}>90 {isHe ? 'דקות' : 'min'}</option>
                   </select>
                 </div>
                 <div>
@@ -594,19 +619,18 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-canopy-800 mb-1">
-                  {isHe
-                    ? 'משבצות שעה יומיות לבחירה (מופרדות בפסיק)'
-                    : 'Available Daily Time Slots (comma separated)'}
-                </label>
-                <input
-                  type="text"
-                  value={timeSlotsText}
-                  onChange={(e) => setTimeSlotsText(e.target.value)}
-                  className="w-full rounded-lg border border-sand-300 bg-white px-3 py-2 text-sm font-mono tabular-nums"
-                />
-              </div>
+              <AvailabilityConfigurator
+                lang={lang}
+                availableDays={availableDays}
+                availability={{ ...availabilityConfig, enabled: true }}
+                hideToggle
+                onChange={(nextDays, nextAvail, nextLegacy) => {
+                  setAvailableDays(nextDays);
+                  setAvailabilityConfig({ ...nextAvail, enabled: true });
+                  setSlotDurationMinutes(nextAvail.slotDurationMinutes || 60);
+                  if (nextLegacy.length > 0) setTimeSlotsText(nextLegacy.join(', '));
+                }}
+              />
             </div>
           )}
 
