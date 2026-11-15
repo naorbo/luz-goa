@@ -1,0 +1,575 @@
+/**
+ * ============================================================================
+ * LUZ Goa — Community WhatsApp Ingestion Daemon & Web API (100% Read-Only)
+ * Runs 24/7 on local PC or any Cloud Server (Render / Koyeb / Fly / VPS).
+ *
+ * Capabilities:
+ * 1. Persistent WhatsApp connection listening to 6 South Goa community groups.
+ * 2. Automatic categorization (Housing, Rides, Events, Kids, Buy/Sell, Chat).
+ * 3. Atomic local SQLite storage + daily JSONL logs.
+ * 4. Built-in HTTP Server (Health check, Live Web Dashboard & Summary API).
+ * 5. Supports zero-config Cloud Session via LUZ_WA_SESSION_GZ_B64 env variable.
+ *
+ * STRICT GUARDRAILS:
+ * - 100% Read-Only (Zero outgoing WhatsApp messages)
+ * - Strict exclusion of Youth center parents (120363430775078450@g.us)
+ * - Strict exclusion of all private 1-on-1 chats
+ * ============================================================================
+ */
+
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { execSync } = require('child_process');
+
+const PORT = parseInt(process.env.PORT || '8080', 10);
+const startTime = Date.now();
+let totalMessagesCaptured = 0;
+let connectionStatus = 'initializing';
+let activeUser = null;
+
+// Target Groups Registry
+const TARGET_GROUPS = {
+  '120363203819891865@g.us': {
+    name: 'הקהילה! חיים בדרום גואה❤',
+    shortName: 'hebrew_community',
+    lang: 'he',
+  },
+  '120363429760018768@g.us': {
+    name: '(SGC1) South Goa Community Collective',
+    shortName: 'sgc1',
+    lang: 'en',
+  },
+  '120363182876398895@g.us': {
+    name: 'Parents with Children in South Goa Group',
+    shortName: 'parents_kids',
+    lang: 'en',
+  },
+  '120363040585010698@g.us': {
+    name: 'House Hunt Canacona 🏘🏘🛖🪴',
+    shortName: 'house_hunt',
+    lang: 'en',
+  },
+  '120363046524039125@g.us': {
+    name: 'Community Collective South Goa',
+    shortName: 'community_collective_1',
+    lang: 'en',
+  },
+  '120363046603080062@g.us': {
+    name: 'Community Collective South Goa (Alt)',
+    shortName: 'community_collective_2',
+    lang: 'en',
+  },
+};
+
+// Strictly Excluded Groups (Youth Center internal communications)
+const EXCLUDED_GROUPS = new Set([
+  '120363430775078450@g.us', // Youth center parents
+]);
+
+// Directories
+const DATA_DIR = path.resolve('data');
+const MESSAGES_DIR = path.join(DATA_DIR, 'community-messages');
+const DB_PATH = path.join(DATA_DIR, 'community_messages.sqlite');
+
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(MESSAGES_DIR)) fs.mkdirSync(MESSAGES_DIR, { recursive: true });
+
+// Setup SQLite via node:sqlite
+let db = null;
+try {
+  const { DatabaseSync } = require('node:sqlite');
+  db = new DatabaseSync(DB_PATH);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS messages (
+      id TEXT PRIMARY KEY,
+      group_jid TEXT NOT NULL,
+      group_name TEXT NOT NULL,
+      sender_jid TEXT NOT NULL,
+      sender_phone TEXT,
+      sender_name TEXT,
+      timestamp INTEGER NOT NULL,
+      date_str TEXT NOT NULL,
+      time_str TEXT NOT NULL,
+      text TEXT,
+      media_type TEXT,
+      category TEXT,
+      area TEXT,
+      contact_phone TEXT,
+      price_info TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_group_date ON messages(group_jid, date_str);
+    CREATE INDEX IF NOT EXISTS idx_date ON messages(date_str);
+    CREATE INDEX IF NOT EXISTS idx_category ON messages(category);
+  `);
+  console.log(`[Storage] SQLite initialized at ${DB_PATH}`);
+} catch (e) {
+  console.warn(`[Storage] node:sqlite fallback to JSONL only: ${e.message}`);
+}
+
+// Session resolution (Local folder or base64 cloud environment variable)
+function resolveSessionDir() {
+  const rawB64 = process.env.LUZ_WA_SESSION_GZ_B64 || process.env.WA_SESSION_GZ_B64;
+  if (rawB64) {
+    const cloudDir = path.resolve('.wa-luz-session-cloud');
+    if (fs.existsSync(cloudDir)) fs.rmSync(cloudDir, { recursive: true, force: true });
+    fs.mkdirSync(cloudDir, { recursive: true });
+    const tarPath = path.resolve('.wa-cloud.tar.gz');
+    fs.writeFileSync(tarPath, Buffer.from(rawB64.trim(), 'base64'));
+    execSync(`tar -xzf "${tarPath}" -C "${cloudDir}"`);
+    fs.rmSync(tarPath, { force: true });
+    console.log(`[Session] Unpacked LUZ session from environment variable into ${cloudDir}`);
+    return cloudDir;
+  }
+
+  const localCandidates = [
+    path.resolve('.wa-luz-session'),
+    path.resolve('c:/Antigravity/GOA/.wa-luz-session'),
+  ];
+  for (const c of localCandidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  throw new Error('No LUZ WhatsApp session directory found!');
+}
+
+// Prepare Baileys
+let baileysPkg;
+try {
+  baileysPkg = require(path.resolve('services/whatsapp-scraper/node_modules/@whiskeysockets/baileys'));
+} catch (e) {
+  baileysPkg = require('@whiskeysockets/baileys');
+}
+const makeWASocket = baileysPkg.default || baileysPkg;
+const { useMultiFileAuthState, DisconnectReason } = baileysPkg;
+
+// Area extractor
+function extractArea(text) {
+  if (/פטנם|פאטנם|patnem/i.test(text)) return 'Patnem';
+  if (/פאלולם|פלולם|palolem/i.test(text)) return 'Palolem';
+  if (/אגונדה|agonda/i.test(text)) return 'Agonda';
+  if (/גלגיבגה|galgibaga/i.test(text)) return 'Galgibaga';
+  if (/קולום|colomb/i.test(text)) return 'Colomb';
+  if (/צ'אודי|chaudi/i.test(text)) return 'Chaudi';
+  if (/טלפונה|talpona/i.test(text)) return 'Talpona';
+  if (/קנאקונה|canacona/i.test(text)) return 'Canacona';
+  return 'South Goa';
+}
+
+// Phone extractor
+function extractPhone(text, fallback = '') {
+  const match = text.match(
+    /(\+?\d{2,3}[-\s]?\d{2,4}[-\s]?\d{3}[-\s]?\d{3,4}|\b05\d[-\s]?\d{3}[-\s]?\d{4}\b|\b[6-9]\d{9}\b)/
+  );
+  return match ? match[0].replace(/[^\d+]/g, '') : fallback;
+}
+
+// Price extractor
+function extractPrice(text) {
+  const inrMatch = text.match(/(\d[\d,]*)\s*(?:k|thousand|רופי|רופיות|rs|inr|₹|\/-)/i);
+  if (inrMatch) {
+    let num = parseInt(inrMatch[1].replace(/,/g, ''), 10) || 0;
+    if (num < 100 && /k\b/i.test(inrMatch[0])) num *= 1000;
+    if (num > 0) return `₹${num.toLocaleString('en-IN')}`;
+  }
+  const ilsMatch = text.match(/(?:₪|ש"ח|שח)\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:₪|ש"ח|שח)/i);
+  if (ilsMatch) {
+    const val = ilsMatch[1] || ilsMatch[2];
+    return `₪${val}`;
+  }
+  if (/free|חופשי|חינם|donation|דאנא|תרומה/i.test(text)) return 'Free / Donation';
+  return '';
+}
+
+// Category classifier
+function classifyMessage(text) {
+  const clean = text.toLowerCase();
+  if (
+    /1\s*bhk|2\s*bhk|3\s*bhk|bhk|house|villa|apartment|flat|studio|cottage|room|sublet|for rent|looking for rent|דירה|בית|להשכרה|סאבלט|חדר|וילה|קוטג'/.test(
+      clean
+    )
+  ) {
+    return 'housing';
+  }
+  if (
+    /ride|taxi|cab|airport|carpool|mule|delivery|luggage|parcel|flying|flight|טרמפ|נסיעה|שדה תעופה|טיסה|טסים|מונית|משלוח|חבילה|מקום במזוודה/.test(
+      clean
+    )
+  ) {
+    return 'rides_delivery';
+  }
+  if (
+    /kids|children|toddler|baby|family|homeschool|forest school|playgroup|ילדים|פעוטות|תינוקות|משפחות|משפחה|חוג|קייטנה|הורים/.test(
+      clean
+    )
+  ) {
+    return 'kids_family';
+  }
+  if (
+    /workshop|event|ceremony|kirtan|concert|yoga|sound healing|jam|ecstatic|gathering|סדנה|סדנת|מעגל|אירוע|הופעה|ג'אם|יוגה|סאונד הילינג|קבלת שבת/.test(
+      clean
+    )
+  ) {
+    return 'events_workshops';
+  }
+  if (
+    /selling|for sale|buying|scooter|activa|bike|helmet|second hand|למכירה|למסירה|קונה|מחפש לקנות|אופנוע|קטנוע|סקוטר|קסדה|יד שניה/.test(
+      clean
+    )
+  ) {
+    return 'buy_sell';
+  }
+  return 'general_chat';
+}
+
+// Ingest message
+function recordMessage(msgObj) {
+  const {
+    id,
+    groupJid,
+    groupName,
+    senderJid,
+    senderPhone,
+    senderName,
+    timestamp,
+    text,
+    mediaType,
+  } = msgObj;
+
+  const dateObj = new Date(timestamp * 1000);
+  const dateStr = dateObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
+  const timeStr = dateObj.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' }); // HH:MM:SS
+
+  const category = classifyMessage(text);
+  const area = extractArea(text);
+  const contactPhone = extractPhone(text, senderPhone);
+  const priceInfo = extractPrice(text);
+  const createdAt = new Date().toISOString();
+
+  totalMessagesCaptured++;
+
+  if (db) {
+    try {
+      const stmt = db.prepare(`
+        INSERT OR IGNORE INTO messages (
+          id, group_jid, group_name, sender_jid, sender_phone, sender_name,
+          timestamp, date_str, time_str, text, media_type, category,
+          area, contact_phone, price_info, created_at
+        ) VALUES (
+          ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?
+        )
+      `);
+      stmt.run(
+        id,
+        groupJid,
+        groupName,
+        senderJid,
+        senderPhone,
+        senderName,
+        timestamp,
+        dateStr,
+        timeStr,
+        text,
+        mediaType,
+        category,
+        area,
+        contactPhone,
+        priceInfo,
+        createdAt
+      );
+    } catch (err) {
+      console.error(`[SQLite Error]`, err.message);
+    }
+  }
+
+  const jsonlFile = path.join(MESSAGES_DIR, `${dateStr}.jsonl`);
+  const record = {
+    id,
+    groupJid,
+    groupName,
+    senderJid,
+    senderPhone,
+    senderName,
+    timestamp,
+    dateStr,
+    timeStr,
+    text,
+    mediaType,
+    category,
+    area,
+    contactPhone,
+    priceInfo,
+    createdAt,
+  };
+  fs.appendFileSync(jsonlFile, JSON.stringify(record) + '\n', 'utf8');
+
+  console.log(
+    `[${timeStr}] [${groupName.slice(0, 20)}] [${category.toUpperCase()}] ${senderName || senderPhone}: ${text.slice(0, 60).replace(/\n/g, ' ')}...`
+  );
+}
+
+// Summary queries for API
+function getMessagesForDate(targetDate) {
+  if (db) {
+    try {
+      const stmt = db.prepare(`SELECT * FROM messages WHERE date_str = ? ORDER BY timestamp ASC`);
+      return stmt.all(targetDate);
+    } catch (e) {}
+  }
+  const jsonlFile = path.join(MESSAGES_DIR, `${targetDate}.jsonl`);
+  if (fs.existsSync(jsonlFile)) {
+    return fs
+      .readFileSync(jsonlFile, 'utf8')
+      .split('\n')
+      .filter((l) => l.trim().length > 0)
+      .map((l) => JSON.parse(l));
+  }
+  return [];
+}
+
+// Built-in HTTP Server
+const server = http.createServer((req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const pathname = urlObj.pathname;
+
+  // 1. Health & Status
+  if (pathname === '/' || pathname === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    const uptimeSec = Math.floor((Date.now() - startTime) / 1000);
+    return res.end(
+      JSON.stringify(
+        {
+          service: 'LUZ Goa Community WhatsApp Daemon',
+          status: 'online',
+          whatsappConnection: connectionStatus,
+          connectedAccount: activeUser?.id || null,
+          totalMessagesCaptured,
+          uptimeSeconds: uptimeSec,
+          uptimeFormatted: `${Math.floor(uptimeSec / 3600)}h ${Math.floor((uptimeSec % 3600) / 60)}m ${uptimeSec % 60}s`,
+          serverTimeIST: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' }),
+          groupsMonitored: Object.values(TARGET_GROUPS).map((g) => g.name),
+        },
+        null,
+        2
+      )
+    );
+  }
+
+  // 2. Summary Endpoint
+  if (pathname === '/summary' || pathname === '/summary.json') {
+    const qDate =
+      urlObj.searchParams.get('date') ||
+      new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const qGroup = (urlObj.searchParams.get('group') || 'all').toLowerCase();
+    const isJson = pathname.endsWith('.json') || urlObj.searchParams.get('format') === 'json';
+
+    const msgs = getMessagesForDate(qDate);
+    const filtered = msgs.filter((m) => {
+      const gName = m.group_name || m.groupName || '';
+      if (qGroup === 'all') return true;
+      if (qGroup === 'hebrew' || qGroup === 'israel') return gName.includes('הקהילה');
+      if (qGroup === 'rentals' || qGroup === 'housing') return gName.includes('House Hunt');
+      if (qGroup === 'kids' || qGroup === 'parents') return gName.includes('Parents');
+      return true;
+    });
+
+    if (isJson) {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify({ date: qDate, total: filtered.length, messages: filtered }, null, 2));
+    }
+
+    // HTML digest view
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(`
+      <!DOCTYPE html>
+      <html dir="rtl" lang="he">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>LUZ Goa — סיכום יומי (${qDate})</title>
+        <style>
+          body { font-family: system-ui, -apple-system, sans-serif; background: #0e1e17; color: #FAF6EE; margin: 0; padding: 20px; }
+          .container { max-width: 760px; margin: 0 auto; }
+          .header { background: #163024; border: 1px solid #234c38; border-radius: 16px; padding: 24px; margin-bottom: 24px; }
+          h1 { color: #84cc16; margin: 0 0 8px 0; font-size: 24px; }
+          .meta { color: #9abfb0; font-size: 14px; }
+          .card { background: #183327; border: 1px solid #244b39; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+          .badge { display: inline-block; background: #234c38; color: #84cc16; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; margin-bottom: 8px; }
+          .sender { font-weight: bold; color: #FAF6EE; margin-bottom: 4px; }
+          .text { color: #d1e3da; line-height: 1.6; font-size: 15px; white-space: pre-wrap; }
+          .tag { background: #0e1e17; padding: 2px 8px; border-radius: 6px; font-size: 12px; color: #84cc16; margin-left: 6px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>🌴 סיכום יומי — קהילות דרום גואה</h1>
+            <div class="meta">תאריך: ${qDate} | סה"כ הודעות שנקלטו: ${filtered.length} | סטטוס: מחובר 24/7</div>
+          </div>
+          ${
+            filtered.length === 0
+              ? '<div class="card"><p>⏳ עדיין לא נקלטו הודעות לתאריך זה. המאזין פעיל ברקע ומוכן לקלוט.</p></div>'
+              : filtered
+                  .map(
+                    (m) => `
+              <div class="card">
+                <span class="badge">${m.category ? m.category.toUpperCase() : 'COMMUNITY'}</span>
+                <span class="tag">${m.group_name || m.groupName}</span>
+                ${m.area ? `<span class="tag">${m.area}</span>` : ''}
+                ${m.price_info || m.priceInfo ? `<span class="tag">${m.price_info || m.priceInfo}</span>` : ''}
+                <div class="sender">${m.sender_name || m.senderName || m.sender_phone || m.senderPhone} <span style="font-size:12px;color:#9abfb0;">(${m.time_str || m.timeStr})</span></div>
+                <div class="text">${m.text || ''}</div>
+              </div>
+            `
+                  )
+                  .join('')
+          }
+        </div>
+      </body>
+      </html>
+    `);
+  }
+
+  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.end('Not Found');
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`[HTTP Server] Health & Summary API listening on http://0.0.0.0:${PORT}`);
+});
+
+let reconnectAttempts = 0;
+
+async function startDaemon() {
+  console.log('============================================================');
+  console.log('🌴 LUZ Goa Community WhatsApp Ingestion Daemon (Starting...)');
+  console.log('Target Groups Monitored:');
+  Object.entries(TARGET_GROUPS).forEach(([jid, g]) => {
+    console.log(`  - [${g.shortName}] ${g.name} (${jid})`);
+  });
+  console.log('Excluded: Youth center parents (120363430775078450@g.us)');
+  console.log('============================================================');
+
+  const sessionDir = resolveSessionDir();
+  const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
+
+  const sock = makeWASocket({
+    auth: state,
+    logger: {
+      level: 'silent',
+      trace: () => {},
+      debug: () => {},
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+      child: () => ({ trace: () => {}, debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }),
+    },
+    printQRInTerminal: false,
+    browser: ['LUZ Goa Daemon', 'Chrome', '124.0.0'],
+    connectTimeoutMs: 60000,
+    keepAliveIntervalMs: 20000,
+  });
+
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', (update) => {
+    const { connection, lastDisconnect } = update;
+    if (connection === 'open') {
+      reconnectAttempts = 0;
+      connectionStatus = 'connected';
+      activeUser = sock.user;
+      console.log(`\n✅ [WhatsApp Daemon Online] Connected as: ${sock.user?.id || 'LUZ Session'}`);
+      console.log(`📡 Ready & actively capturing community messages 24/7...\n`);
+    } else if (connection === 'close') {
+      connectionStatus = 'disconnected';
+      const statusCode = lastDisconnect?.error?.output?.statusCode;
+      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+      console.log(`⚠️ Connection closed. Status: ${statusCode}. Reconnecting: ${shouldReconnect}`);
+      if (shouldReconnect) {
+        reconnectAttempts++;
+        const delay = Math.min(30000, 3000 * reconnectAttempts);
+        console.log(`[Daemon] Waiting ${delay / 1000}s before reconnect attempt #${reconnectAttempts}...`);
+        setTimeout(startDaemon, delay);
+      } else {
+        console.error('❌ Logged out from WhatsApp. Re-authentication required.');
+      }
+    }
+  });
+
+  sock.ev.on('messages.upsert', ({ messages }) => {
+    for (const msg of messages) {
+      if (!msg || !msg.key) continue;
+      const remoteJid = msg.key.remoteJid || '';
+
+      if (!remoteJid.endsWith('@g.us') || EXCLUDED_GROUPS.has(remoteJid)) continue;
+
+      const targetConfig = TARGET_GROUPS[remoteJid];
+      if (!targetConfig) continue;
+
+      const senderJid = msg.key.participant || msg.participant || remoteJid;
+      const senderPhone = senderJid.split('@')[0];
+      const senderName = msg.pushName || '';
+
+      let text = '';
+      let mediaType = 'text';
+
+      if (msg.message?.conversation) {
+        text = msg.message.conversation;
+      } else if (msg.message?.extendedTextMessage?.text) {
+        text = msg.message.extendedTextMessage.text;
+      } else if (msg.message?.imageMessage?.caption) {
+        text = msg.message.imageMessage.caption;
+        mediaType = 'image';
+      } else if (msg.message?.videoMessage?.caption) {
+        text = msg.message.videoMessage.caption;
+        mediaType = 'video';
+      } else if (msg.message?.documentMessage?.caption) {
+        text = msg.message.documentMessage.caption;
+        mediaType = 'document';
+      } else if (msg.message?.stickerMessage) {
+        mediaType = 'sticker';
+      }
+
+      text = (text || '').trim();
+      if (!text && mediaType === 'text') continue;
+
+      const timestamp = Number(msg.messageTimestamp || Math.floor(Date.now() / 1000));
+
+      recordMessage({
+        id: msg.key.id,
+        groupJid: remoteJid,
+        groupName: targetConfig.name,
+        senderJid,
+        senderPhone,
+        senderName,
+        timestamp,
+        text,
+        mediaType,
+      });
+    }
+  });
+}
+
+process.on('SIGINT', () => {
+  console.log('\n[Daemon] Gracefully shutting down...');
+  if (db) {
+    try { db.close(); } catch (e) {}
+  }
+  process.exit(0);
+});
+
+process.on('SIGTERM', () => {
+  console.log('\n[Daemon] Terminating...');
+  if (db) {
+    try { db.close(); } catch (e) {}
+  }
+  process.exit(0);
+});
+
+startDaemon().catch((err) => {
+  console.error('[Daemon Fatal Error]', err);
+  process.exit(1);
+});

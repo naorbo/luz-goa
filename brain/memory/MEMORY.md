@@ -38,6 +38,8 @@
 ---
 
 ## היסטוריית החלטות מרכזיות (Decision Log)
+- **2026-11-13:** שדרוג ה-Daemon לענן (`Dockerfile` + `render.yaml`) עם שרת HTTP מובנה (`/health`, `/summary`) ותמיכה בטעינת סשן מתוך משתנה סביבה (`LUZ_WA_SESSION_GZ_B64`), לפריסה רציפה 24/7 ללא עלות ($0) שפועלת גם כשהמחשב סגור.
+- **2026-11-13:** הקמת והפעלת Community Ingestion Daemon (`luz-community-daemon.cjs`) 24/7 להאזנה מקבילה ל-6 קבוצות קהילה בדרום גואה עם אכסון מקומי ב-SQLite ו-JSONL יומי, לצד סקריפט סיכום יומי מובנה (`luz-community-summary.cjs`) בחתכי קטגוריות וקבוצות.
 - **2026-11-13:** חיבור 3 קבוצות חדשות לסקרייפר הרב-קבוצתי (`SGC1`, `Parents with Children`, `House Hunt Canacona`) עם מנתחי `rental` / `kids_activity` / `event` והשארת תור ה-`moderation_queue` במצב `pending` (ללא פרסום אוטומטי).
 - **2026-11-13:** הטמעת מנעול שעות שקטות (`22:00–08:00 IST`) וחלונות בוקר/ערב בעקבות עיכוב Cron של GitHub Actions, והגדרת `GEMINI.md` להפעלת סוכני הצמיחה בכל תחילת סשן ועדכון אוטומטי של `brain/TASKS.md` + `MEMORY.md` בכל סיום משימה.
 - **2026-11-10..12:** הקמת מנגנון תזכורות הערב להורים מתנדבים ב-`Youth center parents` על בסיס Session ייעודי של LUZ (`$0` ב-GitHub Actions).
