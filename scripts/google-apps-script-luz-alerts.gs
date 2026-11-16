@@ -39,6 +39,7 @@ const CONFIG = {
 
   SHEET_TAB_NAME: 'LUZ_Referrals',
   WHATSAPP_LOG_TAB_NAME: 'Whatsapp Messages',
+  COMMUNITY_MESSAGES_TAB_NAME: 'Community_Messages',
   LEADS_SPREADSHEET_ID: '1Wy_m63Rrsux7XIpn_gpVPQufGWvbYKOu0YAPZzuLW6k',
 };
 
@@ -76,7 +77,22 @@ function setupAndTestLuzAlerts() {
   Logger.log('Test succeeded! Leads Google Sheet URL: ' + spreadsheet.getUrl());
 }
 
-function doGet() {
+function doGet(e) {
+  try {
+    const action = e && e.parameter && e.parameter.action ? e.parameter.action : '';
+    if (action === 'community_messages') {
+      const limit = parseInt((e.parameter && e.parameter.limit) || '250', 10) || 250;
+      const items = getCommunityMessages_(limit);
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, count: items.length, items: items })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+  } catch (err) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+
   return ContentService.createTextOutput(
     JSON.stringify({
       ok: true,
@@ -101,6 +117,18 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
     cache.put(dedupKey, '1', 15);
+
+    if (data.event === 'luz.community_message') {
+      const msgResult = processCommunityMessage_(data.message || data);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          ok: true,
+          event: 'luz.community_message',
+          tab: CONFIG.COMMUNITY_MESSAGES_TAB_NAME,
+          sheetUrl: msgResult.sheetUrl,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
 
     if (data.event === 'luz.whatsapp_outgoing') {
       const waResult = processWhatsappOutgoingLog_(data);
@@ -464,4 +492,91 @@ function getOrCreateLeadsSheet_() {
   }
 
   return { spreadsheet: ss, sheet: sheet };
+}
+
+function getOrCreateCommunityMessagesSheet_() {
+  const ss = getTargetSpreadsheet_();
+  let sheet = ss.getSheetByName(CONFIG.COMMUNITY_MESSAGES_TAB_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(CONFIG.COMMUNITY_MESSAGES_TAB_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    const headers = [
+      'id',
+      'dateStr',
+      'timeStr',
+      'timestamp',
+      'groupJid',
+      'groupName',
+      'senderJid',
+      'senderPhone',
+      'senderName',
+      'category',
+      'area',
+      'contactPhone',
+      'priceInfo',
+      'mediaType',
+      'text',
+      'createdAt',
+    ];
+    sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
+    const headerRange = sheet.getRange(1, 1, 1, headers.length);
+    headerRange.setBackground('#163024');
+    headerRange.setFontColor('#FAF6EE');
+    headerRange.setFontWeight('bold');
+  }
+  return { spreadsheet: ss, sheet: sheet };
+}
+
+function processCommunityMessage_(m) {
+  const { spreadsheet, sheet } = getOrCreateCommunityMessagesSheet_();
+  sheet.appendRow([
+    m.id || '',
+    m.dateStr || '',
+    m.timeStr || '',
+    m.timestamp || Date.now(),
+    m.groupJid || '',
+    m.groupName || '',
+    m.senderJid || '',
+    m.senderPhone || '',
+    m.senderName || '',
+    m.category || '',
+    m.area || '',
+    m.contactPhone || '',
+    m.priceInfo || '',
+    m.mediaType || '',
+    m.text || '',
+    m.createdAt || new Date().toISOString(),
+  ]);
+  return { sheetUrl: spreadsheet.getUrl() };
+}
+
+function getCommunityMessages_(limit) {
+  const { sheet } = getOrCreateCommunityMessagesSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return [];
+  const startRow = Math.max(2, lastRow - limit + 1);
+  const numRows = lastRow - startRow + 1;
+  const rows = sheet.getRange(startRow, 1, numRows, 16).getValues();
+  return rows.map(function (r) {
+    return {
+      id: String(r[0] || ''),
+      dateStr: String(r[1] || ''),
+      timeStr: String(r[2] || ''),
+      timestamp: Number(r[3]) || 0,
+      groupJid: String(r[4] || ''),
+      groupName: String(r[5] || ''),
+      senderJid: String(r[6] || ''),
+      senderPhone: String(r[7] || ''),
+      senderName: String(r[8] || ''),
+      category: String(r[9] || ''),
+      area: String(r[10] || ''),
+      contactPhone: String(r[11] || ''),
+      priceInfo: String(r[12] || ''),
+      mediaType: String(r[13] || ''),
+      text: String(r[14] || ''),
+      createdAt: String(r[15] || ''),
+    };
+  });
 }

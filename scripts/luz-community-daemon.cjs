@@ -516,10 +516,76 @@ function recordMessage(msgObj) {
     createdAt,
   };
   fs.appendFileSync(jsonlFile, JSON.stringify(record) + '\n', 'utf8');
+  void syncCommunityMessageToSheets(record);
 
   console.log(
     `[${timeStr}] [${groupName.slice(0, 20)}] [${category.toUpperCase()}] ${senderName || senderPhone}: ${text.slice(0, 60).replace(/\n/g, ' ')}...`
   );
+}
+
+async function syncCommunityMessageToSheets(record) {
+  if (!GAS_WEBHOOK_URL) return;
+  try {
+    await fetch(GAS_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        event: 'luz.community_message',
+        message: record,
+      }),
+    });
+  } catch (err) {
+    // Non-fatal background sync
+  }
+}
+
+async function hydrateMessagesFromSheets() {
+  if (!GAS_WEBHOOK_URL || !db) return;
+  try {
+    const res = await fetch(`${GAS_WEBHOOK_URL}?action=community_messages&limit=250`, {
+      method: 'GET',
+      redirect: 'follow',
+    });
+    const json = await res.json().catch(() => null);
+    if (!json || !json.ok || !Array.isArray(json.items)) return;
+
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO messages (
+        id, group_jid, group_name, sender_jid, sender_phone, sender_name,
+        timestamp, date_str, time_str, text, media_type, category,
+        area, contact_phone, price_info, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    let restored = 0;
+    for (const m of json.items) {
+      if (!m.id) continue;
+      stmt.run(
+        m.id,
+        m.groupJid || '',
+        m.groupName || '',
+        m.senderJid || '',
+        m.senderPhone || '',
+        m.senderName || '',
+        Number(m.timestamp) || 0,
+        m.dateStr || '',
+        m.timeStr || '',
+        m.text || '',
+        m.mediaType || '',
+        m.category || 'general',
+        m.area || 'South Goa',
+        m.contactPhone || '',
+        m.priceInfo || '',
+        m.createdAt || ''
+      );
+      restored++;
+    }
+    if (restored > 0) {
+      console.log(`[Cloud Hydration] Restored ${restored} community messages from Google Sheets into SQLite.`);
+    }
+  } catch (err) {
+    console.warn('[Cloud Hydration] Could not hydrate from Sheets:', err.message);
+  }
 }
 
 // Summary queries for API
@@ -654,7 +720,7 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
-  if (req.method === 'POST' && url.pathname === '/webhook/booking') {
+  if (req.method === 'POST' && (url.pathname === '/webhook/booking' || url.pathname === '/')) {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk.toString();
@@ -700,6 +766,8 @@ async function startDaemon() {
   console.log(`Wado Operations Alert Group: ${WADO_OPERATIONS_GROUP_JID}`);
   console.log('Excluded: Youth center parents (120363430775078450@g.us)');
   console.log('============================================================');
+
+  void hydrateMessagesFromSheets();
 
   const sessionDir = resolveSessionDir();
   const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
