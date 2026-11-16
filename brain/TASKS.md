@@ -9,13 +9,20 @@
 2. **הפרדת קבוצת מרכז הנוער מסקרייפינג:** קבוצת `Youth center parents` (`120363430775078450@g.us`) נמצאת ב-`EXCLUDED_GROUPS` של הסקרייפר ולעולם לא נסרקת למאגר הציבורי.
 3. **מנעול שעות שקטות (Quiet Hours Lock):** אין לשלוח הודעות וואטסאפ בין השעות `22:00–08:00` שעון הודו (`Asia/Kolkata`).
 4. **מצב בקרת תוכן (`moderation_queue`):** כל פריט שנקלט מהקבוצות נשמר כ-`status: "pending"` ב-`/envs/prod/moderation_queue` וב-CRM (`luzschedu@gmail.com`) ואינו מתפרסם אוטומטית לאתר ללא אישור.
-5. **כתובת האתר הקנונית:** תמיד `https://my-luz-dc028.web.app/` (לעולם לא `github.io`).
+5. **כתובת האתר הקנונית:** תמיד `https://www.wado.world/` (עם הפניה מ-`https://wado.world/`, לעולם לא `github.io`).
 6. **עלות $0:** כל האוטומציות רצות ב-GitHub Actions או מקומית, ללא שרתים בתשלום.
 7. **בידוד סביבות ו-Sessions:** שימוש אך ורק בחשבון הוואטסאפ הייעודי של LUZ (`.wa-luz-session` / `LUZ_WA_SESSION_GZ_B64`), בנפרד מ-PodKids.
 
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | חיבור דומיין רשמי `wado.world` ו-`www.wado.world` לפיירבייס, הנפקת תעודת SSL ועדכון כללי של ה-SEO וה-Canonical (`src/config/brand.ts`, `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/utils/seoAndSchema.ts`, `GEMINI.md`, `MEMORY.md`):**
+  - חיבור הדומיין `wado.world` שנרכש ב-GoDaddy ל-Firebase Hosting באמצעות אימות TXT `_acme-challenge` ורשומת A `199.36.158.100`, מחיקת כתובות החנייה הישנות של GoDaddy.
+  - הגדרת שרשרת דומיינים: `https://wado.world` מפנה אוטומטית (301 Redirect) ל-`https://www.wado.world/`, שניהם מאובטחים בתעודת SSL של Google Trust Services.
+  - עדכון `BRAND.canonicalUrl` ו-`BRAND.shortHost` בקוד, עדכון קישורי ה-Canonical, ה-Alternate hreflang, וה-Schema.org (`Organization`, `WebSite`, `Event`, `Accommodation`, `LocalBusiness`, `FAQPage`) ב-`index.html` וב-`src/utils/seoAndSchema.ts`.
+  - עדכון מפת האתר `public/sitemap.xml` ו-`public/robots.txt`.
+  - עדכון כללי המערכת הקשיחים ב-`GEMINI.md` וב-`brain/memory/MEMORY.md`.
+  - בנייה ופריסה סופית (`firebase deploy --only hosting`) שעברה בהצלחה מלאה.
 - [x] **2026-11-16 | חקירת מקרה `#LUZ-5062-CAL`, תיקון שיגור כפול (Dual Redundancy) ושידור ההודעה לקבוצת `Wado - operations` (`src/App.tsx`, `src/utils/referralAndAlerts.ts`, `scripts/google-apps-script-luz-alerts.gs`):**
   - אותרה סיבת השורש לחוסר שליחת ההודעה עבור `#LUZ-5062-CAL`: (1) תלות בלעדית ב-Google Apps Script ללא קריאה ישירה מהדפדפן, כאשר ה-Web App של Apps Script טרם נפרס מחדש כגרסה חדשה ("New Version") או עבר Timeout מול שרת Render שהיה במצב שינה (Cold Start ב-Free Tier לוקח 40–50 שניות); (2) מספר הטלפון של העסק נקלט כ-`409` (פחות מ-8 ספרות), ולכן בוט הוואטסאפ דילג על הודעה ישירה לעסק.
   - בוצע שידור מיידי ידני של ההתראה החסרה עבור `#LUZ-5062-CAL` לקבוצת `Wado - operations` (`ok: true, sent: true`).

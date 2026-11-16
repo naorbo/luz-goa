@@ -102,7 +102,7 @@ export function syncSeoAndStructuredData(params: {
 
       graph.push({
         '@type': 'Event',
-        '@id': `https://my-luz-dc028.web.app/#entity-${ev.id}`,
+        '@id': `${BRAND.canonicalUrl}/#entity-${ev.id}`,
         name: isHe ? ev.titleHe : ev.titleEn,
         description: isHe ? ev.descriptionHe : ev.descriptionEn,
         startDate,
@@ -149,7 +149,7 @@ export function syncSeoAndStructuredData(params: {
       const coords = AREA_COORDS[rental.area] || AREA_COORDS.Colomb;
       graph.push({
         '@type': 'Accommodation',
-        '@id': `https://my-luz-dc028.web.app/#rental-${rental.id}`,
+        '@id': `${BRAND.canonicalUrl}/#rental-${rental.id}`,
         name: isHe ? rental.titleHe : rental.titleEn,
         description: isHe ? rental.descriptionHe : rental.descriptionEn,
         image: rental.imageUrl,
@@ -173,7 +173,7 @@ export function syncSeoAndStructuredData(params: {
     const coords = AREA_COORDS[biz.area] || AREA_COORDS.Colomb;
     graph.push({
       '@type': 'LocalBusiness',
-      '@id': `https://my-luz-dc028.web.app/#biz-${biz.id}`,
+      '@id': `${BRAND.canonicalUrl}/#biz-${biz.id}`,
       name: isHe ? biz.businessNameHe : biz.businessNameEn,
       description: isHe ? biz.bioHe : biz.bioEn,
       image: biz.imageUrl,
@@ -195,7 +195,7 @@ export function syncSeoAndStructuredData(params: {
   // Bilingual Community FAQPage -> schema.org/FAQPage
   graph.push({
     '@type': 'FAQPage',
-    '@id': 'https://my-luz-dc028.web.app/#faq',
+    '@id': `${BRAND.canonicalUrl}/#faq`,
     mainEntity: [
       {
         '@type': 'Question',

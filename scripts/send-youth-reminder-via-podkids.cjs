@@ -174,7 +174,7 @@ async function connectAndRun(fn) {
   });
 }
 
-const CANONICAL_SITE_URL = 'https://my-luz-dc028.web.app';
+const CANONICAL_SITE_URL = 'https://www.wado.world';
 const SAFE_TEST_RECIPIENT_PHONE = '972508878902';
 const SAFE_TEST_RECIPIENT_JID = '972508878902@s.whatsapp.net';
 const YOUTH_CENTER_GROUP_NAME = 'Youth center parents';

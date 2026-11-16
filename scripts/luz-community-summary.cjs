@@ -137,4 +137,4 @@ Object.entries(categories).forEach(([key, cat]) => {
   });
 });
 
-console.log(`---\n*נוצר אוטומטית ע"י מערכת ההפעלה הקהילתית LUZ Goa (https://my-luz-dc028.web.app)*\n`);
+console.log(`---\n*נוצר אוטומטית ע"י מערכת ההפעלה הקהילתית WADO (https://www.wado.world)*\n`);

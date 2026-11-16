@@ -49,6 +49,7 @@ import {
   DEFAULT_BEIT_BINA_WEBHOOK_URL,
   LEGACY_BEIT_BINA_EVENT_IDS,
 } from '../data/beitBinaEvents';
+import { BRAND } from '../config/brand';
 
 export interface BeitBinaRegistration {
   id: string;
@@ -805,7 +806,7 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
 
   // Share the entire Weekly Schedule formatted for WhatsApp groups
   const handleShareWeeklyScheduleWhatsApp = () => {
-    const binaLink = 'https://my-luz-dc028.web.app/?tab=beit_bina';
+    const binaLink = `${BRAND.canonicalUrl}/?tab=beit_bina`;
 
     const message = [
       `✨ *לו"ז שבועי בבית בינ"ה בגואה 15.11 - 21.11* ✨`,

@@ -16,7 +16,7 @@ const zlib = require('node:zlib');
 const { execSync } = require('node:child_process');
 
 const PROJECT_ID = 'my-luz-dc028';
-const CANONICAL_SITE_URL = 'https://my-luz-dc028.web.app';
+const CANONICAL_SITE_URL = 'https://www.wado.world';
 const YOUTH_PARENTS_GROUP_JID = '120363430775078450@g.us'; // "Youth center parents"
 const SAFE_TEST_PHONE = '972508878902';
 const SAFE_TEST_JID = `${SAFE_TEST_PHONE}@s.whatsapp.net`;

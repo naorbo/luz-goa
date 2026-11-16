@@ -15,4 +15,4 @@ Allow: /
 User-agent: Twitterbot
 Allow: /
 
-Sitemap: https://my-luz-dc028.web.app/sitemap.xml
+Sitemap: https://www.wado.world/sitemap.xml

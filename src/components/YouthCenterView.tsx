@@ -54,6 +54,7 @@ import {
 import { shareLuzEvent } from '../utils/shareUtils';
 import { DEFAULT_GLOBAL_WEBHOOK_OR_GAS_URL } from '../config/notifications';
 import { CORE_YOUTH_CENTER_EVENTS } from '../data/youthCenterEvents';
+import { BRAND } from '../config/brand';
 
 export interface YouthCenterEventRegistration {
   id: string;
@@ -1212,7 +1213,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
   };
 
   const handleCopyGateLink = (eventId: string) => {
-    const url = `https://my-luz-dc028.web.app/?tab=youth_center&gate=${encodeURIComponent(eventId)}`;
+    const url = `${BRAND.canonicalUrl}/?tab=youth_center&gate=${encodeURIComponent(eventId)}`;
 
     if (navigator.clipboard) {
       navigator.clipboard

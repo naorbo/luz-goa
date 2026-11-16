@@ -6,7 +6,8 @@
 
 ## מצב המערכת הנוכחי (Launch State — Production Ready)
 - **סטטוס השקה:** **LIVE ב-Production (`prod`)** תחת פרויקט Firebase `my-luz-dc028` (`my-Luz`).
-- **כתובת האתר הקנונית:** `https://my-luz-dc028.web.app/` (לעולם לא `github.io`).
+- **כתובת האתר הקנונית:** `https://www.wado.world/` (עם הפניה מ-`https://wado.world/` וגיבוי `https://my-luz-dc028.web.app/`, לעולם לא `github.io`).
+- **מיתוג גלובלי:** **WADO** ("What To Do"), מנותק גיאוגרפית להתרחבות עתידית מעבר לדרום גואה.
 - **עלות תפעול:** **$0** — כל הסקריפטים והאוטומציות רצים ב-GitHub Actions או מקומית ללא שרתים בתשלום.
 - **נעילת סביבות ואדמין:**
   - משתמשים רגילים רואים אך ורק את סביבת `prod` (ללא גישה ל-`test`, ללא כפתור `Switch to TEST`, וללא טאב `Admin & Leads`).
