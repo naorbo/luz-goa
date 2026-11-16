@@ -240,11 +240,12 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
     }, 1400);
   };
 
-  // Google Maps search query
+  // Google Maps search query or exact mapUrl
   const mapsSearchQuery = encodeURIComponent(
     `${business.businessNameEn}, ${business.locationDetailsEn || business.area}, Goa`
   );
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsSearchQuery}`;
+  const mapsUrl = business.mapUrl || `https://www.google.com/maps/search/?api=1&query=${mapsSearchQuery}`;
+  const hasDirectPhone = business.phone.replace(/[^0-9]/g, '').length >= 7;
 
   return (
     <div
@@ -330,16 +331,33 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
           <div className="px-5">
             <div className="bg-white rounded-2xl border border-sand-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href={whatsappUrl}
-                  onClick={() => trackProfileLead('whatsapp_click', refCode)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hallmark-btn-primary !py-2.5 !px-5 text-sm font-bold flex items-center gap-2 shadow-sm"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  <span>{isHe ? 'הודעת וואטסאפ ישירה' : 'WhatsApp Us Directly'}</span>
-                </a>
+                {hasDirectPhone && whatsappUrl && (
+                  <a
+                    href={whatsappUrl}
+                    onClick={() => trackProfileLead('whatsapp_click', refCode)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hallmark-btn-primary !py-2.5 !px-5 text-sm font-bold flex items-center gap-2 shadow-sm"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>{isHe ? 'הודעת וואטסאפ ישירה' : 'WhatsApp Us Directly'}</span>
+                  </a>
+                )}
+
+                {business.whatsappGroupUrl && (
+                  <a
+                    href={business.whatsappGroupUrl}
+                    onClick={() => trackProfileLead('whatsapp_group_click', refCode)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`${
+                      !hasDirectPhone ? 'hallmark-btn-primary' : 'hallmark-btn-secondary'
+                    } !py-2.5 !px-4 text-sm font-bold flex items-center gap-2 shadow-sm`}
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>{isHe ? 'לקבוצת הוואטסאפ' : 'WhatsApp Group'}</span>
+                  </a>
+                )}
 
                 <button
                   type="button"
@@ -374,7 +392,7 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
               </div>
 
               <div className="flex items-center gap-2 text-ink-2">
-                {business.phone && (
+                {hasDirectPhone && (
                   <a
                     href={`tel:${business.phone}`}
                     onClick={() =>
@@ -658,10 +676,17 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
                         <Clock className="w-3 h-3 text-accent" />
                         <span>
                           {srv.durationMinutes >= 60
-                            ? `${Math.floor(srv.durationMinutes / 60)} ${isHe ? 'שעות' : 'hrs'}`
+                            ? `${Math.floor(srv.durationMinutes / 60)} ${isHe ? 'שעות' : 'hrs'}${
+                                srv.durationMinutes % 60 ? ` ${srv.durationMinutes % 60} ${isHe ? 'דק׳' : 'min'}` : ''
+                              }`
                             : `${srv.durationMinutes} ${isHe ? 'דקות' : 'min'}`}
                         </span>
                       </div>
+                    )}
+                    {(isHe ? srv.descriptionHe : srv.descriptionEn) && (
+                      <p className="text-xs text-ink-2 leading-relaxed">
+                        {isHe ? srv.descriptionHe : srv.descriptionEn}
+                      </p>
                     )}
                   </div>
 
@@ -677,62 +702,127 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
                         className="hallmark-btn-primary !py-2 !px-3 text-xs font-bold flex items-center justify-center gap-1.5 w-full"
                       >
                         <Calendar className="w-3.5 h-3.5" />
-                        <span>{isHe ? 'תיאום עצמאי ביומן לשירות זה' : 'Book This Service'}</span>
+                        <span>{isHe ? 'בחירת תאריך ושעה לסשיין זה' : 'Book This Session Type'}</span>
                       </button>
                     )}
 
-                    <a
-                      href={buildBusinessWhatsAppReferralUrl(
-                        business,
-                        refCode,
-                        defaultUserName,
-                        isHe ? srv.nameHe : srv.nameEn
-                      )}
-                      onClick={() =>
-                        trackProfileLead(
-                          'whatsapp_click',
-                          refCode,
-                          isHe ? srv.nameHe : srv.nameEn
-                        )
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                      className="hallmark-btn-secondary !py-2 !px-3 text-xs font-semibold flex items-center justify-center gap-1.5 w-full"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5 text-accent" />
-                      <span>{isHe ? 'בירור או הזמנה בוואטסאפ' : 'Inquire on WhatsApp'}</span>
-                    </a>
+                    {(hasDirectPhone || business.whatsappGroupUrl) && whatsappUrl && (
+                      <a
+                        href={
+                          hasDirectPhone
+                            ? buildBusinessWhatsAppReferralUrl(
+                                business,
+                                refCode,
+                                defaultUserName,
+                                isHe ? srv.nameHe : srv.nameEn
+                              )
+                            : business.whatsappGroupUrl
+                        }
+                        onClick={() =>
+                          trackProfileLead(
+                            hasDirectPhone ? 'whatsapp_click' : 'whatsapp_group_click',
+                            refCode,
+                            isHe ? srv.nameHe : srv.nameEn
+                          )
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hallmark-btn-secondary !py-2 !px-3 text-xs font-semibold flex items-center justify-center gap-1.5 w-full"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-accent" />
+                        <span>
+                          {hasDirectPhone
+                            ? isHe
+                              ? 'בירור או הזמנה בוואטסאפ'
+                              : 'Inquire on WhatsApp'
+                            : isHe
+                            ? 'שאלות והצטרפות בקבוצת הוואטסאפ'
+                            : 'Ask in WhatsApp Group'}
+                        </span>
+                      </a>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
+          {/* Related Events & Weekly Classes Hosted by This Business */}
+          {relatedEvents.length > 0 && (
+            <div className="px-5 space-y-3">
+              <h2 className="font-display text-xl font-bold text-canopy-950 flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-accent" />
+                <span>
+                  {isHe ? 'אירועים, סדנאות ומפגשים של העסק' : 'Events & Weekly Classes by This Business'}
+                </span>
+              </h2>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {relatedEvents.map((evt) => (
+                  <div
+                    key={evt.id}
+                    onClick={() => onSelectEvent?.(evt)}
+                    className="bg-white rounded-2xl border border-sand-200 p-4 hover:border-accent hover:shadow-md transition-all cursor-pointer flex gap-3.5 items-center"
+                  >
+                    <img
+                      src={evt.imageUrl}
+                      alt={isHe ? evt.titleHe : evt.titleEn}
+                      className="w-16 h-16 rounded-xl object-cover shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-accent">
+                        {evt.date || (isHe ? 'מפגש קבוע בלו״ז' : 'Weekly Schedule')} · {evt.startTime}
+                        {evt.endTime ? `–${evt.endTime}` : ''}
+                      </div>
+                      <div className="font-bold text-canopy-950 text-sm truncate">
+                        {isHe ? evt.titleHe : evt.titleEn}
+                      </div>
+                      <div className="text-xs text-muted truncate">
+                        {evt.priceAmount === 0
+                          ? isHe
+                            ? 'תרומה / חינם'
+                            : 'Free / Donation'
+                          : `₹${evt.priceAmount}`}{' '}
+                        · {evt.area}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Location & Opening Hours Card */}
           <div className="px-5 space-y-3">
             <h2 className="font-display text-xl font-bold text-canopy-950 flex items-center gap-2">
               <MapPin className="w-5 h-5 text-accent" />
-              <span>{isHe ? 'מיקום ושעות פתיחה' : 'Location & Hours'}</span>
+              <span>{isHe ? 'מיקום ושעות פעילות' : 'Location & Hours'}</span>
             </h2>
 
             <div className="bg-white rounded-2xl border border-sand-200 p-5 grid gap-4 sm:grid-cols-2 text-xs sm:text-sm">
               <div className="space-y-2">
                 <div className="font-semibold text-canopy-950 flex items-center gap-1.5">
                   <Clock className="w-4 h-4 text-accent" />
-                  <span>{isHe ? 'שעות פעילות' : 'Operating Hours'}</span>
+                  <span>{isHe ? 'זמני פעילות' : 'Schedule & Hours'}</span>
                 </div>
                 <p className="text-ink-2">
-                  {isHe ? 'פתוח מדי יום: 08:00 בבוקר עד 23:00 בלילה' : 'Open Daily: 08:00 AM – 11:00 PM'}
+                  {isHe
+                    ? business.operatingHoursHe ||
+                      'בתיאום מראש לפי החלונות הפנויים ביומן שלמעלה'
+                    : business.operatingHoursEn ||
+                      'Scheduled sessions & appointments — see live calendar above'}
                 </p>
-                <div className="text-xs text-muted">
-                  {isHe ? 'סופי שבוע: ג׳אמים והופעות שקיעה משעה 17:30' : 'Weekends: Sunset sessions & live jams from 17:30'}
-                </div>
+                {(isHe ? business.operatingNotesHe : business.operatingNotesEn) && (
+                  <div className="text-xs text-muted">
+                    {isHe ? business.operatingNotesHe : business.operatingNotesEn}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
                 <div className="font-semibold text-canopy-950 flex items-center gap-1.5">
                   <MapPin className="w-4 h-4 text-accent" />
-                  <span>{isHe ? 'כתובת מדויקת' : 'Physical Address'}</span>
+                  <span>{isHe ? 'מיקום בגואה' : 'Location in Goa'}</span>
                 </div>
                 <p className="text-ink-2">
                   {isHe ? business.locationDetailsHe : business.locationDetailsEn}
@@ -750,94 +840,81 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
             </div>
           </div>
 
-          {/* Amenities & Space Features */}
-          <div className="px-5 space-y-3">
-            <h2 className="font-display text-lg font-bold text-canopy-950 flex items-center gap-2">
-              <TreePine className="w-4 h-4 text-accent" />
-              <span>{isHe ? 'מאפייני המרחב והשירותים' : 'Space Features & Amenities'}</span>
-            </h2>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="bg-sand-100 rounded-xl p-3 text-center space-y-1">
-                <Wifi className="w-4 h-4 text-accent mx-auto" />
-                <div className="text-xs font-semibold text-canopy-950">{isHe ? 'אינטרנט סיבים מהיר' : 'Fiber High-Speed WiFi'}</div>
-              </div>
-              <div className="bg-sand-100 rounded-xl p-3 text-center space-y-1">
-                <UtensilsCrossed className="w-4 h-4 text-accent mx-auto" />
-                <div className="text-xs font-semibold text-canopy-950">{isHe ? 'מטבח אורגני וטאבון' : 'Organic Farm-to-Table'}</div>
-              </div>
-              <div className="bg-sand-100 rounded-xl p-3 text-center space-y-1">
-                <TreePine className="w-4 h-4 text-accent mx-auto" />
-                <div className="text-xs font-semibold text-canopy-950">{isHe ? 'שאלה פתוחה בטבע' : 'Open-Air Yoga Shala'}</div>
-              </div>
-              <div className="bg-sand-100 rounded-xl p-3 text-center space-y-1">
-                <Car className="w-4 h-4 text-accent mx-auto" />
-                <div className="text-xs font-semibold text-canopy-950">{isHe ? 'חניה מסודרת' : 'Parking Available'}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Related Events Hosted Here */}
-          {relatedEvents.length > 0 && (
+          {/* Amenities & Space Features (shown for eco-spaces & hospitality) */}
+          {business.category === 'spaces_cafes' && (
             <div className="px-5 space-y-3">
-              <h2 className="font-display text-xl font-bold text-canopy-950 flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-accent" />
-                <span>{isHe ? 'אירועים קרובים במתחם זה' : 'Upcoming Events at this Space'}</span>
+              <h2 className="font-display text-lg font-bold text-canopy-950 flex items-center gap-2">
+                <TreePine className="w-4 h-4 text-accent" />
+                <span>{isHe ? 'מאפייני המרחב והשירותים' : 'Space Features & Amenities'}</span>
               </h2>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                {relatedEvents.map((evt) => (
-                  <div
-                    key={evt.id}
-                    onClick={() => onSelectEvent?.(evt)}
-                    className="bg-white rounded-2xl border border-sand-200 p-4 hover:border-accent hover:shadow-md transition-all cursor-pointer flex gap-3.5 items-center"
-                  >
-                    <img
-                      src={evt.imageUrl}
-                      alt={isHe ? evt.titleHe : evt.titleEn}
-                      className="w-16 h-16 rounded-xl object-cover shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-accent">
-                        {evt.date || (isHe ? 'אירוע קבוע' : 'Weekly')} • {evt.startTime}
-                      </div>
-                      <div className="font-bold text-canopy-950 text-sm truncate">
-                        {isHe ? evt.titleHe : evt.titleEn}
-                      </div>
-                      <div className="text-xs text-muted truncate">
-                        {evt.priceAmount === 0 ? (isHe ? 'חינם' : 'Free') : `₹${evt.priceAmount}`}
-                      </div>
-                    </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="bg-sand-100 rounded-xl p-3 text-center space-y-1">
+                  <Wifi className="w-4 h-4 text-accent mx-auto" />
+                  <div className="text-xs font-semibold text-canopy-950">
+                    {isHe ? 'אינטרנט סיבים מהיר' : 'Fiber High-Speed WiFi'}
                   </div>
-                ))}
+                </div>
+                <div className="bg-sand-100 rounded-xl p-3 text-center space-y-1">
+                  <UtensilsCrossed className="w-4 h-4 text-accent mx-auto" />
+                  <div className="text-xs font-semibold text-canopy-950">
+                    {isHe ? 'מטבח אורגני וטאבון' : 'Organic Farm-to-Table'}
+                  </div>
+                </div>
+                <div className="bg-sand-100 rounded-xl p-3 text-center space-y-1">
+                  <TreePine className="w-4 h-4 text-accent mx-auto" />
+                  <div className="text-xs font-semibold text-canopy-950">
+                    {isHe ? 'שאלה פתוחה בטבע' : 'Open-Air Yoga Shala'}
+                  </div>
+                </div>
+                <div className="bg-sand-100 rounded-xl p-3 text-center space-y-1">
+                  <Car className="w-4 h-4 text-accent mx-auto" />
+                  <div className="text-xs font-semibold text-canopy-950">
+                    {isHe ? 'חניה מסודרת' : 'Parking Available'}
+                  </div>
+                </div>
               </div>
             </div>
           )}
 
-          {/* Showcase Pitch Banner for Tomorrow's Meeting */}
-          <div className="px-5 pb-6">
-            <div className="rounded-2xl bg-gradient-to-r from-canopy-950 via-canopy-900 to-canopy-950 p-6 text-sand-50 border border-ochre-500/30 shadow-lg space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ochre-400 text-canopy-950 font-bold text-xs">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{isHe ? 'היתרון של LUZ לעסקים מקומיים בגואה' : 'Why Local Businesses Love LUZ'}</span>
-              </div>
-              <h3 className="font-display text-xl font-bold text-white">
-                {isHe
-                  ? 'אין צורך באתר אינטרנט יקר — דף עסק חי ב-5 דקות'
-                  : 'No expensive website needed — Live business presence in 5 minutes'}
-              </h3>
-              <p className="text-sand-200 text-xs sm:text-sm leading-relaxed">
-                {isHe
-                  ? 'כל עסק, מטפל, מתחם אירוח או מסעדה בדרום גואה מקבלים נוכחות דיגיטלית מלאה: תפריט שירותים, מחירים, תמונות, מיקום ב-Google Maps ופניות ישירות לוואטסאפ ללא עמלות הקמה.'
-                  : 'Every venue, practitioner, and cafe in South Goa gets a complete digital profile: services, menu, rates, Google Maps directions, and direct WhatsApp leads without any setup hassle.'}
-              </p>
-              <div className="pt-1 text-xs text-ochre-300 font-semibold">
-                {isHe
-                  ? '👉 דוגמה חיה שהוכנה עבור The Mount Canacona לקראת הצגת הפרויקט'
-                  : '👉 Live showcase example prepared for The Mount Canacona'}
+          {/* Optional Official Flyer / Poster View */}
+          {business.posterUrl && (
+            <div className="px-5 space-y-2 pb-6">
+              <h2 className="font-display text-lg font-bold text-canopy-950 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-accent" />
+                <span>{isHe ? 'פלייר / הזמנה רשמית' : 'Official Flyer & Poster'}</span>
+              </h2>
+              <div className="bg-white rounded-2xl border border-sand-200 p-3 flex justify-center">
+                <img
+                  src={business.posterUrl}
+                  alt={isHe ? business.businessNameHe : business.businessNameEn}
+                  className="max-h-[460px] w-auto rounded-xl object-contain shadow-sm"
+                  loading="lazy"
+                />
               </div>
             </div>
-          </div>
+          )}
+
+          {business.id.includes('the-mount') && (
+            <div className="px-5 pb-6">
+              <div className="rounded-2xl bg-gradient-to-r from-canopy-950 via-canopy-900 to-canopy-950 p-6 text-sand-50 border border-ochre-500/30 shadow-lg space-y-3">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ochre-400 text-canopy-950 font-bold text-xs">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{isHe ? 'היתרון של LUZ לעסקים מקומיים בגואה' : 'Why Local Businesses Love LUZ'}</span>
+                </div>
+                <h3 className="font-display text-xl font-bold text-white">
+                  {isHe
+                    ? 'אין צורך באתר אינטרנט יקר — דף עסק חי ב-5 דקות'
+                    : 'No expensive website needed — Live business presence in 5 minutes'}
+                </h3>
+                <p className="text-sand-200 text-xs sm:text-sm leading-relaxed">
+                  {isHe
+                    ? 'כל עסק, מטפל, מתחם אירוח או מסעדה בדרום גואה מקבלים נוכחות דיגיטלית מלאה: תפריט שירותים, מחירים, תמונות, מיקום ב-Google Maps ופניות ישירות לוואטסאפ ללא עמלות הקמה.'
+                    : 'Every venue, practitioner, and cafe in South Goa gets a complete digital profile: services, menu, rates, Google Maps directions, and direct WhatsApp leads without any setup hassle.'}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

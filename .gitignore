@@ -27,7 +27,7 @@ services/whatsapp-scraper/data/
 .wa-*-session/
 *.b64
 scripts/.youth-reminders-sent.json
-data/
+/data/
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal

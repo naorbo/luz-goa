@@ -131,6 +131,9 @@ export function buildBusinessWhatsAppReferralUrl(
     biz.ownerNameHe
   );
   const digits = biz.phone.replace(/[^0-9]/g, '');
+  if (!digits) {
+    return biz.whatsappGroupUrl || '';
+  }
   const cleanCustomer = customerName?.trim();
   const itemToMention = specificItemName?.trim() || (providerLang === 'en' ? biz.specialtyEn : biz.specialtyHe);
 
@@ -177,6 +180,9 @@ export function buildBusinessBookingConfirmationWaUrl(
     biz.ownerNameHe
   );
   const digits = biz.phone.replace(/[^0-9]/g, '');
+  if (!digits) {
+    return biz.whatsappGroupUrl || '';
+  }
 
   const text =
     providerLang === 'en'

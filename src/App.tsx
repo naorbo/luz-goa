@@ -127,9 +127,23 @@ function mergeWithSeedById<T extends { id: string }>(saved: T[], seed: T[]): T[]
   const updatedSaved = saved.map((item) => {
     const seedItem = seedMap.get(item.id);
     if (!seedItem) return item;
+    const isUneditedLegacy =
+      !(item as any).updatedAt &&
+      Boolean((seedItem as any).posterUrl || (seedItem as any).businessId);
+    const mergedBase = isUneditedLegacy
+      ? {
+          ...item,
+          ...seedItem,
+          bookedSlots: (item as any).bookedSlots || (seedItem as any).bookedSlots,
+          bookedRanges: (item as any).bookedRanges || (seedItem as any).bookedRanges,
+          rsvpCount: Math.max((item as any).rsvpCount || 0, (seedItem as any).rsvpCount || 0),
+        }
+      : {
+          ...seedItem,
+          ...item,
+        };
     return {
-      ...seedItem,
-      ...item,
+      ...mergedBase,
       // Prefer seedItem phone and host numbers to eliminate stale cached group admin fallbacks
       hostPhone: (seedItem as any).hostPhone !== undefined ? (seedItem as any).hostPhone : (item as any).hostPhone,
       hostName: (seedItem as any).hostName !== undefined ? (seedItem as any).hostName : (item as any).hostName,
@@ -140,6 +154,8 @@ function mergeWithSeedById<T extends { id: string }>(saved: T[], seed: T[]): T[]
       websiteUrl: (item as any).websiteUrl ?? (seedItem as any).websiteUrl,
       whatsappGroupUrl: (item as any).whatsappGroupUrl ?? (seedItem as any).whatsappGroupUrl,
       mapUrl: (item as any).mapUrl ?? (seedItem as any).mapUrl,
+      businessId: (seedItem as any).businessId ?? (item as any).businessId,
+      posterUrl: (seedItem as any).posterUrl ?? (item as any).posterUrl,
       volunteers: (item as any).volunteers ?? (seedItem as any).volunteers,
       isBeitBina: (seedItem as any).isBeitBina ?? (item as any).isBeitBina,
       externalRegistrationUrl:
@@ -148,7 +164,7 @@ function mergeWithSeedById<T extends { id: string }>(saved: T[], seed: T[]): T[]
   });
   const savedIds = new Set(saved.map((item) => item.id));
   const missingSeeds = seed.filter((item) => !savedIds.has(item.id));
-  return [...updatedSaved, ...missingSeeds];
+  return [...missingSeeds, ...updatedSaved];
 }
 
 function loadStoreForEnvironment(env: AppEnvironment): EnvStore {

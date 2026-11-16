@@ -74,14 +74,24 @@ export const CalendlySlotPicker: React.FC<CalendlySlotPickerProps> = ({
     defaultServiceOfferId || servicesMenu?.[0]?.id || ''
   );
 
+  useEffect(() => {
+    if (defaultServiceOfferId) {
+      setSelectedOfferId(defaultServiceOfferId);
+    }
+  }, [defaultServiceOfferId]);
+
   const activeOffer = useMemo(
     () => servicesMenu?.find((s) => s.id === selectedOfferId) || servicesMenu?.[0],
     [servicesMenu, selectedOfferId]
   );
 
+  const effectiveAvailability = activeOffer?.availability || availability;
+  const effectiveAvailableDays = activeOffer?.availableDays || availableDays;
+  const effectiveTimeSlots = activeOffer?.timeSlots || timeSlots;
+
   const effectiveDuration =
     activeOffer?.durationMinutes ||
-    availability?.slotDurationMinutes ||
+    effectiveAvailability?.slotDurationMinutes ||
     slotDurationMinutes ||
     60;
 
@@ -89,17 +99,26 @@ export const CalendlySlotPicker: React.FC<CalendlySlotPickerProps> = ({
     () =>
       getUpcomingAvailabilityDays(
         {
-          availableDays,
-          timeSlots,
+          availableDays: effectiveAvailableDays,
+          timeSlots: effectiveTimeSlots,
           bookedSlots,
-          availability,
+          availability: effectiveAvailability,
           date: fixedDate,
           type: entityType,
           slotDurationMinutes: effectiveDuration,
         },
         { durationOverrideMinutes: activeOffer?.durationMinutes }
       ),
-    [availableDays, timeSlots, bookedSlots, availability, fixedDate, entityType, effectiveDuration, activeOffer?.durationMinutes]
+    [
+      effectiveAvailableDays,
+      effectiveTimeSlots,
+      bookedSlots,
+      effectiveAvailability,
+      fixedDate,
+      entityType,
+      effectiveDuration,
+      activeOffer?.durationMinutes,
+    ]
   );
 
   const [selectedDate, setSelectedDate] = useState<string>('');
@@ -191,15 +210,17 @@ export const CalendlySlotPicker: React.FC<CalendlySlotPickerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <a
-            href={confirmedState.whatsappUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="hallmark-btn-primary !py-2 !px-4 text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span>{isHe ? 'שליחת אישור בוואטסאפ' : 'Send Confirmation on WhatsApp'}</span>
-          </a>
+          {confirmedState.whatsappUrl && (
+            <a
+              href={confirmedState.whatsappUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="hallmark-btn-primary !py-2 !px-4 text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>{isHe ? 'שליחת אישור בוואטסאפ' : 'Send Confirmation on WhatsApp'}</span>
+            </a>
+          )}
 
           <a
             href={buildGoogleCalendarUrl({
@@ -298,6 +319,11 @@ export const CalendlySlotPicker: React.FC<CalendlySlotPickerProps> = ({
               );
             })}
           </div>
+          {activeOffer && (isHe ? activeOffer.descriptionHe : activeOffer.descriptionEn) && (
+            <p className="text-[11px] text-canopy-800 bg-sand-100/80 border border-sand-200 rounded-lg px-3 py-2 leading-relaxed">
+              {isHe ? activeOffer.descriptionHe : activeOffer.descriptionEn}
+            </p>
+          )}
         </div>
       )}
 

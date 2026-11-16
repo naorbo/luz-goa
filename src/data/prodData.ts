@@ -7,6 +7,10 @@ import {
 } from '../types/luz';
 import { CORE_YOUTH_CENTER_EVENTS } from './youthCenterEvents';
 import { CORE_BEIT_BINA_EVENTS } from './beitBinaEvents';
+import {
+  FEATURED_BUSINESSES,
+  FEATURED_BUSINESS_EVENTS,
+} from './featuredBusinessesAndEvents';
 
 /**
  * ============================================================================
@@ -19,6 +23,7 @@ import { CORE_BEIT_BINA_EVENTS } from './beitBinaEvents';
 export const PROD_ENTITIES: LuzEntity[] = [
   ...CORE_BEIT_BINA_EVENTS,
   ...CORE_YOUTH_CENTER_EVENTS,
+  ...FEATURED_BUSINESS_EVENTS,
   {
     id: 'prod-evt-mount-sessions',
     type: 'event',
@@ -306,6 +311,7 @@ export const PROD_ENTITIES: LuzEntity[] = [
 ];
 
 export const PROD_BUSINESSES: CommunityBusiness[] = [
+  ...FEATURED_BUSINESSES,
   // ================= 0. מתחמי אירוח, בתי קפה ומרחבים אקולוגיים (spaces_cafes) =================
   {
     id: 'prod-biz-the-mount-canacona',
@@ -1495,41 +1501,6 @@ export const PROD_BUSINESSES: CommunityBusiness[] = [
       },
     ],
     tags: ['עיצוב גרפי', 'הוצאה לאור', 'עיצוב ספרים', 'דיגיטל', 'מיטל אמיר'],
-    verifiedCommunityMember: true,
-  },
-  {
-    id: 'prod-biz-equani-amey',
-    category: 'pro_services',
-    specialtyHe: 'שירות מקומי — Equani',
-    specialtyEn: 'Local Service Contact — Equani',
-    businessNameHe: 'Equani — Amey Phadke',
-    businessNameEn: 'Equani — Amey Phadke',
-    ownerNameHe: 'Amey Phadke',
-    ownerNameEn: 'Amey Phadke',
-    bioHe:
-      'איש קשר עסקי מקומי (Equani) ששותף בקבוצת הוואטסאפ של הקהילה בדרום גואה.',
-    bioEn:
-      'Local business contact (Equani) shared in the South Goa community WhatsApp group.',
-    area: 'Palolem',
-    locationDetailsHe: 'דרום גואה',
-    locationDetailsEn: 'South Goa',
-    homeVisitAvailable: false,
-    phone: '+91-99305-22153',
-    preferredContactLang: 'en',
-    imageUrl: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&q=80&w=1000',
-    availableDays: [1, 2, 3, 4, 5, 6],
-    timeSlots: ['10:00', '15:00'],
-    bookedSlots: {},
-    servicesMenu: [
-      {
-        id: 'eq-1',
-        nameHe: 'תיאום ופרטים בוואטסאפ',
-        nameEn: 'Contact via WhatsApp',
-        priceAmount: 0,
-        priceCurrency: 'CONTACT',
-      },
-    ],
-    tags: ['Equani', 'Amey Phadke'],
     verifiedCommunityMember: true,
   },
 ];

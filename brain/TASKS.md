@@ -16,6 +16,9 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | הקמת 6 דפי נחיתה מלאים ואירועים מקושרים לעסקים מקבוצת הוואטסאפ (`featuredBusinessesAndEvents.ts`, `prodData.ts`, `public/posters/*`, `BusinessProfileModal.tsx`, `CalendlySlotPicker.tsx`, `luz.ts`):**
+  - הקמת דפי נחיתה דו-לשוניים, פוסטרים מקוריים (`public/posters/`) ואירועים/שיעורים מקושרים (`businessId`) עבור: **Gurukul Veda Life** (פטנם), **Equani Sound Meditation** (4 לוקיישנים + סדנאות), **Traditional Hatha Yoga — Pahadi Roots** (פטנם), **The Sanctuary Sauna & Ice Bath** (ג׳ונגל, א׳ 09:00–12:00), **Jnana Kanda Energy Healing** (קולום), ו-**Mor MindBody Coaching** (סשייני 1:1 של 90 דק׳).
+  - שדרוג `CalendlySlotPicker` ו-`BusinessServiceOffer` לתמיכה בזמינות ייעודית **לפי סוג סשיין / אירוע** (ימים ושעות שונים לכל סוג מפגש בתוך אותו עסק), והצגת שעות פעילות מדויקות, מפות Google Maps וקישורי קבוצות וואטסאפ.
 - [x] **2026-11-15 | מערכת זמינות ותיאום תורים עצמאי בסגנון Calendly לעסקים ואירועים (`availabilityEngine.ts`, `AvailabilityConfigurator.tsx`, `CalendlySlotPicker.tsx`, `BusinessProfileModal.tsx`, `BusinessesView.tsx`, `BookingModal.tsx`, `ProviderView.tsx`, `EventsManagerView.tsx`, `firestore.rules`, `App.tsx`):**
   - יצירת מנוע זמינות חי בזמן אמת (`Asia/Kolkata`) המחליף תאריכי אוקטובר קשיחים, כולל משך סשן (15–120 דק׳), זמני מעבר (Buffer), טווח ימים קדימה, ימים פעילים, חלונות שעות, ותאריכים חסומים.
   - הוספת בונה זמינות חזותי (`AvailabilityConfigurator`) לעסקים חדשים/קיימים (כולל עריכה חיה מתוך דף הנחיתה של העסק), לספקי שירות ב-`ProviderView`, ולאירועים/סדנאות ב-`EventsManagerView`.

@@ -694,17 +694,49 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
                     <span>{isHe ? 'צפה בדף העסק' : 'View Page'}</span>
                   </button>
 
-                  <a
-                    href={buildBusinessWhatsAppReferralUrl(biz, cardRefCode, defaultUserName)}
-                    onClick={() => trackBusinessLead(biz, 'whatsapp_click', cardRefCode)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hallmark-btn-secondary text-xs sm:text-sm !py-2.5 !px-3 flex items-center gap-1.5"
-                    title={isHe ? 'וואטסאפ ישיר' : 'WhatsApp'}
-                  >
-                    <MessageSquare className="w-4 h-4 text-accent" />
-                    <span className="hidden sm:inline">{isHe ? 'וואטסאפ' : 'WhatsApp'}</span>
-                  </a>
+                  {(() => {
+                    const cardWaUrl = buildBusinessWhatsAppReferralUrl(
+                      biz,
+                      cardRefCode,
+                      defaultUserName
+                    );
+                    if (!cardWaUrl) return null;
+                    return (
+                      <a
+                        href={cardWaUrl}
+                        onClick={() =>
+                          trackBusinessLead(
+                            biz,
+                            biz.phone ? 'whatsapp_click' : 'whatsapp_group_click',
+                            cardRefCode
+                          )
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hallmark-btn-secondary text-xs sm:text-sm !py-2.5 !px-3 flex items-center gap-1.5"
+                        title={
+                          biz.phone
+                            ? isHe
+                              ? 'וואטסאפ ישיר'
+                              : 'WhatsApp'
+                            : isHe
+                            ? 'קבוצת וואטסאפ'
+                            : 'WhatsApp Group'
+                        }
+                      >
+                        <MessageSquare className="w-4 h-4 text-accent" />
+                        <span className="hidden sm:inline">
+                          {biz.phone
+                            ? isHe
+                              ? 'וואטסאפ'
+                              : 'WhatsApp'
+                            : isHe
+                            ? 'קבוצה'
+                            : 'Group'}
+                        </span>
+                      </a>
+                    );
+                  })()}
 
                   <button
                     type="button"
@@ -1062,6 +1094,7 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
           onTrackClick={onTrackClick}
           relatedEvents={entities.filter(
             (e) =>
+              e.businessId === liveProfileBusiness.id ||
               (liveProfileBusiness.id.includes('the-mount') &&
                 (e.id.includes('mount') ||
                   e.tags.some((t) => t.toLowerCase().includes('mount')) ||

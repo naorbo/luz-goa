@@ -58,9 +58,14 @@ export interface BusinessServiceOffer {
   id: string;
   nameHe: string;
   nameEn: string;
+  descriptionHe?: string;
+  descriptionEn?: string;
   durationMinutes?: number;
   priceAmount: number;
   priceCurrency: 'INR' | 'ILS' | 'USD' | 'FREE' | 'CONTACT';
+  availableDays?: number[]; // Optional per-service weekday override (0..6)
+  timeSlots?: string[];
+  availability?: AvailabilityConfig;
 }
 
 export interface CommunityBusiness {
@@ -77,6 +82,12 @@ export interface CommunityBusiness {
   area: GoaArea;
   locationDetailsHe: string;
   locationDetailsEn: string;
+  mapUrl?: string;
+  operatingHoursHe?: string;
+  operatingHoursEn?: string;
+  operatingNotesHe?: string;
+  operatingNotesEn?: string;
+  posterUrl?: string;
   homeVisitAvailable: boolean;
   phone: string;
   instagramHandle?: string;
@@ -103,6 +114,7 @@ export interface BookedRange {
 
 export interface LuzEntity {
   id: string;
+  businessId?: string;
   type: EntityType;
   titleHe: string;
   titleEn: string;
