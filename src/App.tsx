@@ -91,7 +91,7 @@ import {
   TEST_USER_PROFILE,
 } from './data/testData';
 import { CORE_YOUTH_CENTER_EVENTS } from './data/youthCenterEvents';
-import { CORE_BEIT_BINA_EVENTS } from './data/beitBinaEvents';
+import { CORE_BEIT_BINA_EVENTS, LEGACY_BEIT_BINA_EVENT_IDS } from './data/beitBinaEvents';
 import { ExploreView } from './components/ExploreView';
 import { BusinessesView } from './components/BusinessesView';
 import { ProviderView } from './components/ProviderView';
@@ -135,7 +135,8 @@ function readJsonOrFallback<T>(key: string, fallback: T): T {
 
 function mergeWithSeedById<T extends { id: string }>(saved: T[], seed: T[]): T[] {
   const seedMap = new Map(seed.map((s) => [s.id, s]));
-  const updatedSaved = saved.map((item) => {
+  const activeSaved = saved.filter((item) => !LEGACY_BEIT_BINA_EVENT_IDS.has(item.id));
+  const updatedSaved = activeSaved.map((item) => {
     const seedItem = seedMap.get(item.id);
     if (!seedItem) return item;
     const isUneditedLegacy =
@@ -173,7 +174,7 @@ function mergeWithSeedById<T extends { id: string }>(saved: T[], seed: T[]): T[]
         (seedItem as any).externalRegistrationUrl ?? (item as any).externalRegistrationUrl,
     };
   });
-  const savedIds = new Set(saved.map((item) => item.id));
+  const savedIds = new Set(activeSaved.map((item) => item.id));
   const missingSeeds = seed.filter((item) => !savedIds.has(item.id));
   return [...missingSeeds, ...updatedSaved];
 }

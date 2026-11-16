@@ -16,6 +16,13 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | עדכון הלו"ז השבועי של בית בינ"ה בגואה לשבוע 15.11–21.11 (`beitBinaEvents.ts`, `BeitBinaView.tsx`, `App.tsx`, `seoAndSchema.ts`, `beit-bina-weekly-nov15-21.jpg`):**
+  - הוטמע הפוסטר השבועי החדש (`public/images/events/beit-bina-weekly-nov15-21.jpg`) ועודכנו כל 8 אירועי השבוע (15.11–21.11): שני (פייס יוגה וויסות מערכת העצבים עם מעיין גבסו רג׳ואן + ריברסינג עם חיים מוגבל ל-12 משתתפים), שלישי (קליסטניקס עם אוריאל וירין + משחקי קופסה בגג), רביעי (כתיבת סיפור חיים עם חיים), חמישי (קליסטניקס עם אוריאל וירין + הרצאה בנושא טיפשות עם דורון שדה), ושישי (קבלת שבת ישראלית חילונית וסעודה מפנקת עם קישור ישיר לתשלום `https://bit.ly/47elZLv`).
+  - סינון אוטומטי של אירועי השבוע הקודם (`LEGACY_BEIT_BINA_EVENT_IDS`) מ-`localStorage` ו-Firestore, עדכון הודעת ההפצה לוואטסאפ, בנייה ופריסה ל-Firebase Hosting (`https://my-luz-dc028.web.app/?tab=beit_bina`).
+- [x] **2026-11-16 | בדיקת E2E מלאה על Render + Apps Script והפיכת הריפו לפרטי (`naorbo/luz-goa` -> PRIVATE):**
+  - אומת חיבור שרת ה-Daemon בענן (`https://wado-tcpf.onrender.com/health` -> `whatsappConnection: connected`, שעון `IST`).
+  - בוצעה בדיקת E2E של הזמנה דרך Google Apps Script -> גיליון `LUZ_Referrals` -> וובהוק ל-Render -> הודעה ב-`Wado - operations` -> תיעוד בטאב `Whatsapp Messages` (`ok: true`).
+  - מאגר ה-Git (`naorbo/luz-goa`) הועבר למצב **`PRIVATE`** למניעת גישת גורמים זרים.
 - [x] **2026-11-16 | תיעוד הודעות וואטסאפ בטאב `Whatsapp Messages`, בידוד עריכת אירועים לכל עסק בנפרד, ומנעול שעות שקטות IST (`google-apps-script-luz-alerts.gs`, `luz-community-daemon.cjs`, `providerAuth.ts`, `EventsManagerView.tsx`, `App.tsx`):**
   - הוספת לוגיקה מלאה ב-`google-apps-script-luz-alerts.gs` וב-`luz-community-daemon.cjs` לתיעוד כל הודעת וואטסאפ יוצאת (מהבוט ומלחיצות באתר) בטאב **`Whatsapp Messages`** בגיליון `1Wy_m63Rrsux7XIpn_gpVPQufGWvbYKOu0YAPZzuLW6k`.
   - בידוד הרשאות קפדני לכל עסק (`verifyBusinessHostPasscode` ב-`providerAuth.ts` + סינון קשיח ב-`EventsManagerView.tsx` לפי `authorizedBusinessId`): כל עסק מאמת קוד אישי (4 ספרות אחרונות של הטלפון או קוד עסק ייעודי) ויכול לערוך/להוסיף **אך ורק את האירועים שלו**.

@@ -52,11 +52,11 @@ export function syncSeoAndStructuredData(params: {
         break;
       case 'beit_bina':
         title = isHe
-          ? `בית בינ"ה בגואה — לו"ז שבועי, הרשמה לאירועים וקבלת שבת | ${BRAND.name}`
-          : `Beit BINA in Goa — Weekly Schedule, Workshops & Kabbalat Shabbat | ${BRAND.name}`;
+          ? `בית בינ"ה בגואה (15.11–21.11) — לו"ז שבועי, סדנאות וקבלת שבת | ${BRAND.name}`
+          : `Beit BINA in Goa (Nov 15–21) — Weekly Schedule, Workshops & Kabbalat Shabbat | ${BRAND.name}`;
         description = isHe
-          ? 'הלו"ז השבועי של בית בינ"ה בגואה (8.11–14.11): טורניר שחמט וג׳חנון, אימוני Movement וקליסטניקס, לימוד משותף לחג הדיוואלי, סדנאות וקבלת שבת ישראלית חילונית.'
-          : 'Weekly schedule at Beit BINA in Goa: Chess tournament & Jachnun, Movement & Calisthenics, Diwali learning, workshops, and Israeli Kabbalat Shabbat.';
+          ? 'הלו"ז השבועי של בית בינ"ה בגואה (15.11–21.11): פייס יוגה וויסות מערכת העצבים, ריברסינג עם חיים, אימוני קליסטניקס, ערב משחקי קופסה, כתיבת סיפור חיים, הרצאה של דורון שדה וקבלת שבת.'
+          : 'Weekly schedule at Beit BINA in Goa (Nov 15–21): Face Yoga, Rebirthing breathwork, Calisthenics, Board Games night, Life-Story writing, Lecture by Doron Sadeh, and Israeli Kabbalat Shabbat.';
         break;
       case 'ben':
         title = isHe

@@ -47,6 +47,7 @@ import {
   BEIT_BINA_SPREADSHEET_URL,
   BEIT_BINA_SPREADSHEET_ID,
   DEFAULT_BEIT_BINA_WEBHOOK_URL,
+  LEGACY_BEIT_BINA_EVENT_IDS,
 } from '../data/beitBinaEvents';
 
 export interface BeitBinaRegistration {
@@ -119,88 +120,86 @@ export function buildEventSheetTabName(ev: LuzEntity): string {
 const INITIAL_DEMO_REGISTRATIONS: BeitBinaRegistration[] = [
   {
     id: 'bina-reg-seed-1',
-    eventId: 'bina-2026-11-08-movement',
-    eventTitleHe: 'אימון Movement עם אוריאל וירין',
-    eventTitleEn: 'Evening Movement Training with Uriel & Yarin',
-    eventTabName: '08.11 - אימון Movement עם אוריאל וירין',
-    eventScheduleHe: 'יום ראשון, 8.11 · 21:00',
-    participantName: 'עמית שפירא',
-    participantPhone: '+972-54-321-8890',
-    participantsCount: 1,
-    notes: 'מגיע מהחוף בדרום פאלולם',
-    createdAt: '2026-11-08T09:15:00.000Z',
-    attended: true,
-    attendedAt: '2026-11-08T15:25:00.000Z',
-    checkedInBy: 'אוריאל',
-  },
-  {
-    id: 'bina-reg-seed-2',
-    eventId: 'bina-2026-11-08-movement',
-    eventTitleHe: 'אימון Movement עם אוריאל וירין',
-    eventTitleEn: 'Evening Movement Training with Uriel & Yarin',
-    eventTabName: '08.11 - אימון Movement עם אוריאל וירין',
-    eventScheduleHe: 'יום ראשון, 8.11 · 21:00',
+    eventId: 'bina-2026-11-16-face-yoga',
+    eventTitleHe: 'סדנה נשית: פייס יוגה וויסות מערכת העצבים בהנחיית מעיין גבסו רג׳ואן',
+    eventTitleEn: 'Women’s Workshop: Face Yoga & Nervous System Regulation',
+    eventTabName: '16.11 - סדנה נשית- פייס יוגה וויסות מערכת העצבים בהנחיית מעיין גבסו רג׳ואן',
+    eventScheduleHe: 'יום שני, 16.11 · 09:30',
     participantName: 'נועה ברקוביץ׳',
     participantPhone: '+972-52-678-1122',
     participantsCount: 1,
+    notes: 'מגיעה מפאלולם',
+    createdAt: '2026-11-15T10:30:00.000Z',
+    attended: false,
+  },
+  {
+    id: 'bina-reg-seed-2',
+    eventId: 'bina-2026-11-16-rebirthing-haim',
+    eventTitleHe: 'ריברסינג עם חיים (מוגבל ל-12 משתתפים)',
+    eventTitleEn: 'Rebirthing Breathwork Session with Haim',
+    eventTabName: '16.11 - ריברסינג עם חיים (מוגבל ל-12 משתתפים)',
+    eventScheduleHe: 'יום שני, 16.11 · 20:30',
+    participantName: 'עמית שפירא',
+    participantPhone: '+972-54-321-8890',
+    participantsCount: 1,
     notes: '—',
-    createdAt: '2026-11-08T10:30:00.000Z',
+    createdAt: '2026-11-15T11:15:00.000Z',
     attended: false,
   },
   {
     id: 'bina-reg-seed-3',
-    eventId: 'bina-2026-11-09-diwali-study',
-    eventTitleHe: 'חג הדיוואלי — לימוד משותף: האור, החושך ומה שביניהם',
-    eventTitleEn: 'Diwali Gathering & Shared Study',
-    eventTabName: '09.11 - חג הדיוואלי — לימוד משותף- האור, החושך ומה שביניהם',
-    eventScheduleHe: 'יום שני, 9.11 · 20:00',
-    participantName: 'ירדן ותומר כהן',
-    participantPhone: '+972-50-912-3344',
-    participantsCount: 2,
-    notes: 'נשמח להביא צ׳אי ביתי',
-    createdAt: '2026-11-08T12:00:00.000Z',
-    attended: false,
-  },
-  {
-    id: 'bina-reg-seed-4',
-    eventId: 'bina-2026-11-10-calisthenics',
-    eventTitleHe: 'אימון קליסטניקס עם אוריאל וירין',
-    eventTitleEn: 'Morning Calisthenics Workout with Uriel & Yarin',
-    eventTabName: '10.11 - אימון קליסטניקס עם אוריאל וירין',
-    eventScheduleHe: 'יום שלישי, 10.11 · 10:00',
+    eventId: 'bina-2026-11-17-calisthenics-tue',
+    eventTitleHe: 'אימון קליסטניקס (משקל גוף) עם אוריאל וירין',
+    eventTitleEn: 'Bodyweight Calisthenics Workout with Uriel & Yarin',
+    eventTabName: '17.11 - אימון קליסטניקס (משקל גוף) עם אוריאל וירין',
+    eventScheduleHe: 'יום שלישי, 17.11 · 10:00',
     participantName: 'רועי אלון',
     participantPhone: '+972-54-776-5432',
     participantsCount: 1,
     notes: '—',
-    createdAt: '2026-11-09T08:20:00.000Z',
+    createdAt: '2026-11-15T12:20:00.000Z',
+    attended: false,
+  },
+  {
+    id: 'bina-reg-seed-4',
+    eventId: 'bina-2026-11-17-board-games',
+    eventTitleHe: 'משחקי קופסה בגג שלנו – קאטן, היטסטר, קלפים, אליאס ועוד',
+    eventTitleEn: 'Rooftop Board Games Night',
+    eventTabName: '17.11 - משחקי קופסה בגג שלנו – קאטן, היטסטר, קלפים, אליאס ועוד',
+    eventScheduleHe: 'יום שלישי, 17.11 · 21:00',
+    participantName: 'ירדן ותומר כהן',
+    participantPhone: '+972-50-912-3344',
+    participantsCount: 2,
+    notes: 'נביא גם טאקי',
+    createdAt: '2026-11-15T13:00:00.000Z',
     attended: false,
   },
   {
     id: 'bina-reg-seed-5',
-    eventId: 'bina-2026-11-10-bracelets',
-    eventTitleHe: 'סדנת הכנת צמידים עם תמר ונעם',
-    eventTitleEn: 'Handmade Bracelets Workshop with Tamar & Noam',
-    eventTabName: '10.11 - סדנת הכנת צמידים עם תמר ונעם',
-    eventScheduleHe: 'יום שלישי, 10.11 · 16:30',
+    eventId: 'bina-2026-11-18-life-story-writing',
+    eventTitleHe: 'כתיבת סיפור חיים עם חיים',
+    eventTitleEn: 'Life Story Writing Workshop with Haim',
+    eventTabName: '18.11 - כתיבת סיפור חיים עם חיים',
+    eventScheduleHe: 'יום רביעי, 18.11 · 10:00',
     participantName: 'מאיה לוי',
     participantPhone: '+972-58-443-2211',
-    participantsCount: 2,
-    notes: 'מגיעה עם אחותי',
-    createdAt: '2026-11-09T11:10:00.000Z',
+    participantsCount: 1,
+    notes: '—',
+    createdAt: '2026-11-15T14:10:00.000Z',
     attended: false,
   },
   {
     id: 'bina-reg-seed-6',
-    eventId: 'bina-2026-11-12-breathwork',
-    eventTitleHe: 'סדנת מרחב נשימה בהנחיית מירב',
-    eventTitleEn: 'Breathing Space Workshop with Merav',
-    eventTabName: '12.11 - סדנת מרחב נשימה בהנחיית מירב',
-    eventScheduleHe: 'יום חמישי, 12.11 · 20:00',
+    eventId: 'bina-2026-11-19-lecture-doron-sadeh',
+    eventTitleHe: 'הרצאה בנושא טיפשות בהנחיית דורון שדה',
+    eventTitleEn: 'Evening Lecture: On Stupidity — Doron Sadeh',
+    eventTabName: '19.11 - הרצאה בנושא טיפשות בהנחיית דורון שדה',
+    eventScheduleHe: 'יום חמישי, 19.11 · 20:30',
     participantName: 'שירה דגן',
     participantPhone: '+972-52-334-9988',
-    participantsCount: 1,
+    participantsCount: 2,
     notes: '—',
-    createdAt: '2026-11-09T14:00:00.000Z',
+    createdAt: '2026-11-15T15:00:00.000Z',
     attended: false,
   },
 ];
@@ -223,7 +222,7 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
   const [showPosterModal, setShowPosterModal] = useState<boolean>(false);
 
   // Gate / Attendance Check-In state
-  const [gateEventId, setGateEventId] = useState<string>('bina-2026-11-08-movement');
+  const [gateEventId, setGateEventId] = useState<string>('bina-2026-11-16-face-yoga');
   const [staffName, setStaffName] = useState<string>(() => {
     try {
       return localStorage.getItem('luz_bina_staff_name') || '';
@@ -270,9 +269,9 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
   const [editingEvent, setEditingEvent] = useState<LuzEntity | null>(null);
   const [formTitleHe, setFormTitleHe] = useState<string>('');
   const [formDescHe, setFormDescHe] = useState<string>('');
-  const [formDate, setFormDate] = useState<string>('2026-11-08');
-  const [formDayOfWeek, setFormDayOfWeek] = useState<number>(0);
-  const [formStartTime, setFormStartTime] = useState<string>('20:00');
+  const [formDate, setFormDate] = useState<string>('2026-11-16');
+  const [formDayOfWeek, setFormDayOfWeek] = useState<number>(1);
+  const [formStartTime, setFormStartTime] = useState<string>('20:30');
   const [formEndTime, setFormEndTime] = useState<string>('22:00');
   const [formHostName, setFormHostName] = useState<string>('בית בינ"ה בגואה');
   const [formExternalUrl, setFormExternalUrl] = useState<string>('');
@@ -385,20 +384,22 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
     const map = new Map<string, LuzEntity>();
     CORE_BEIT_BINA_EVENTS.forEach((ev) => map.set(ev.id, ev));
     entities
-      .filter((e) => e.isBeitBina || e.id.startsWith('bina-'))
+      .filter((e) => (e.isBeitBina || e.id.startsWith('bina-')) && !LEGACY_BEIT_BINA_EVENT_IDS.has(e.id))
       .forEach((ev) => {
         const existing = map.get(ev.id);
         map.set(ev.id, existing ? { ...existing, ...ev } : ev);
       });
-    Object.values(eventOverrides).forEach((ov) => {
-      const existing = map.get(ov.id);
-      map.set(ov.id, existing ? { ...existing, ...ov } : ov);
-    });
+    Object.values(eventOverrides)
+      .filter((ov) => !LEGACY_BEIT_BINA_EVENT_IDS.has(ov.id))
+      .forEach((ov) => {
+        const existing = map.get(ov.id);
+        map.set(ov.id, existing ? { ...existing, ...ov } : ov);
+      });
 
     const getSortKey = (item: LuzEntity) => {
       if (item.date) return `${item.date}_${item.startTime || '10:00'}`;
       const dayIdx = typeof item.dayOfWeek === 'number' ? item.dayOfWeek : 0;
-      return `2026-11-${String(8 + dayIdx).padStart(2, '0')}_${item.startTime || '10:00'}`;
+      return `2026-11-${String(15 + dayIdx).padStart(2, '0')}_${item.startTime || '10:00'}`;
     };
 
     return Array.from(map.values()).sort((a, b) => getSortKey(a).localeCompare(getSortKey(b)));
@@ -427,16 +428,16 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
     }
   }, [initialEventId, binaEvents, onClearInitialEvent]);
 
-  // Group events into the 7 days of the week (Sunday 8.11 to Saturday 14.11)
+  // Group events into the 7 days of the week (Sunday 15.11 to Saturday 21.11)
   const weeklyColumns = useMemo(() => {
     const dates = [
-      { dayOfWeek: 0, dayLabel: 'ראשון', dateShort: '8.11', isoDate: '2026-11-08' },
-      { dayOfWeek: 1, dayLabel: 'שני', dateShort: '9.11', isoDate: '2026-11-09' },
-      { dayOfWeek: 2, dayLabel: 'שלישי', dateShort: '10.11', isoDate: '2026-11-10' },
-      { dayOfWeek: 3, dayLabel: 'רביעי', dateShort: '11.11', isoDate: '2026-11-11' },
-      { dayOfWeek: 4, dayLabel: 'חמישי', dateShort: '12.11', isoDate: '2026-11-12' },
-      { dayOfWeek: 5, dayLabel: 'שישי', dateShort: '13.11', isoDate: '2026-11-13' },
-      { dayOfWeek: 6, dayLabel: 'שבת', dateShort: '14.11', isoDate: '2026-11-14' },
+      { dayOfWeek: 0, dayLabel: 'ראשון', dateShort: '15.11', isoDate: '2026-11-15' },
+      { dayOfWeek: 1, dayLabel: 'שני', dateShort: '16.11', isoDate: '2026-11-16' },
+      { dayOfWeek: 2, dayLabel: 'שלישי', dateShort: '17.11', isoDate: '2026-11-17' },
+      { dayOfWeek: 3, dayLabel: 'רביעי', dateShort: '18.11', isoDate: '2026-11-18' },
+      { dayOfWeek: 4, dayLabel: 'חמישי', dateShort: '19.11', isoDate: '2026-11-19' },
+      { dayOfWeek: 5, dayLabel: 'שישי', dateShort: '20.11', isoDate: '2026-11-20' },
+      { dayOfWeek: 6, dayLabel: 'שבת', dateShort: '21.11', isoDate: '2026-11-21' },
     ];
 
     return dates.map((col) => {
@@ -807,30 +808,31 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
     const binaLink = 'https://my-luz-dc028.web.app/?tab=beit_bina';
 
     const message = [
-      `✨ *לו"ז שבועי בבית בינ"ה בגואה | 8.11 - 14.11* ✨`,
-      `מוזמנים ומוזמנות להצטרף אלינו לשבוע מלא בפעילויות, בתנועה, בלימוד, ביצירה ובמפגשים מעולים! 🏡🌴`,
+      `✨ *לו"ז שבועי בבית בינ"ה בגואה 15.11 - 21.11* ✨`,
+      `מוזמנים ומוזמנות להצטרף אלינו לשבוע מלא בפעילויות, תנועה, נשימה, כתיבה ומפגשים מעולים! 🏡🌴`,
       ``,
-      `*יום ראשון (8.11):*`,
-      `• 10:30 | טורניר שחמט ♟️ + הזמנת ג'חנון מראש 🧺`,
-      `• 21:00 | אימון movement עם אוריאל וירין 🧘‍♂️`,
+      `*יום שני (16.11):*`,
+      `• 9:30 | סדנה נשית: פייס יוגה וויסות מערכת העצבים בהנחיית מעיין גבסו רג'ואן 🧘‍♀️✨`,
+      `• 20:30 | ריברסינג עם חיים מוגבל ל-12 משתתפים 🌬️🌿`,
       ``,
-      `*יום שני (9.11):*`,
-      `• 20:00 | חג הדיוואלי–לימוד משותף: האור, החושך ומה שביניהם 🪔✨`,
+      `*יום שלישי (17.11):*`,
+      `• 10:00 | אימון קליסטניקס (משקל גוף) עם אוריאל וירין 🤸‍♂️`,
+      `• 21:00 | משחקי קופסה בגג שלנו – קאטן, היטסטר, קלפים, אליאס ועוד. 🎲`,
       ``,
-      `*יום שלישי (10.11):*`,
-      `• 10:00 | אימון קליסטניקס עם אוריאל וירין 🤸‍♂️`,
-      `• 16:30 | סדנת הכנת צמידים עם תמר ונעם 🧵`,
+      `*יום רביעי (18.11):*`,
+      `• 10:00 | כתיבת סיפור חיים עם חיים ✍️`,
       ``,
-      `*יום חמישי (12.11):*`,
-      `• 20:00 | סדנת מרחב נשימה בהנחיית מירב 🧘‍♀️✨🌬️`,
+      `*יום חמישי (19.11):*`,
+      `• 10:00 | אימון קליסטניקס (משקל גוף) עם אוריאל וירין 🤸‍♂️`,
+      `• 20:30 | הרצאה בנושא טיפשות בהנחיית דורון שדה 💡🎤`,
       ``,
-      `*יום שישי (13.11):*`,
-      `• 18:30 | קבלת שבת ישראלית חילונית וסעודה מפנקת 🥂🥘🎸`,
+      `*יום שישי (20.11):*`,
+      `• 18:30 | קבלת שבת ישראלית חילונית וסעודה מפנקת 🍷🥂`,
       ``,
       `מחכים לראותכם בבית בינ"ה! ❤️`,
-      `🔗 *הרשמה ותשלום לשחמט ולארוחת שישי:*`,
-      BEIT_BINA_PAYMENT_URL,
-      `📅 *להרשמה לשאר הסדנאות והאימונים בלוח השבועי באתר:*`,
+      `🔗 *קישורים להרשמה:*`,
+      `הרשמה ותשלום לארוחת שישי: ${BEIT_BINA_PAYMENT_URL}`,
+      `📅 *להרשמה לשאר הסדנאות, האימונים והמפגשים בלוח השבועי באתר:*`,
       binaLink,
     ].join('\n');
 
@@ -990,9 +992,9 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
     setEditingEvent(null);
     setFormTitleHe('');
     setFormDescHe('');
-    setFormDate('2026-11-08');
-    setFormDayOfWeek(0);
-    setFormStartTime('20:00');
+    setFormDate('2026-11-16');
+    setFormDayOfWeek(1);
+    setFormStartTime('20:30');
     setFormEndTime('22:00');
     setFormHostName('בית בינ"ה בגואה');
     setFormExternalUrl('');
@@ -1004,9 +1006,9 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
     setEditingEvent(ev);
     setFormTitleHe(ev.titleHe);
     setFormDescHe(ev.descriptionHe);
-    setFormDate(ev.date || '2026-11-08');
-    setFormDayOfWeek(typeof ev.dayOfWeek === 'number' ? ev.dayOfWeek : 0);
-    setFormStartTime(ev.startTime || '20:00');
+    setFormDate(ev.date || '2026-11-16');
+    setFormDayOfWeek(typeof ev.dayOfWeek === 'number' ? ev.dayOfWeek : 1);
+    setFormStartTime(ev.startTime || '20:30');
     setFormEndTime(ev.endTime || '22:00');
     setFormHostName(ev.hostName || 'בית בינ"ה בגואה');
     setFormExternalUrl(ev.externalRegistrationUrl || '');
@@ -1099,7 +1101,7 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-amber-200 text-xs font-semibold border border-white/15">
                 <Calendar className="w-3.5 h-3.5" />
-                <span>לו"ז שבועי: 8.11 – 14.11</span>
+                <span>לו"ז שבועי: 15.11 – 21.11</span>
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white/90 text-xs font-medium border border-white/15">
                 <MapPin className="w-3.5 h-3.5 text-[#38BDF8]" />
@@ -1108,11 +1110,11 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
             </div>
 
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-tight">
-              לו"ז שבועי בבית בינ"ה בגואה · 8.11–14.11
+              לו"ז שבועי בבית בינ"ה בגואה · 15.11–21.11
             </h1>
 
             <p className="text-sm sm:text-base text-white/90 leading-relaxed max-w-2xl">
-              מוזמנים ומוזמנות להצטרף אלינו לשבוע מלא בפעילויות, בתנועה, בלימוד, ביצירה ובמפגשים מעולים!
+              מוזמנים ומוזמנות להצטרף אלינו לשבוע מלא בפעילויות, תנועה, נשימה, כתיבה ומפגשים מעולים!
               ההרשמה לאירועים מתבצעת מראש — כל אירוע נפתח אוטומטית ככרטיסייה ייעודית ב-Google Sheets של בית בינ"ה ומסתנכרן לממשק סימון הנוכחות לצוות.
             </p>
 
@@ -1134,7 +1136,7 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0095DA] hover:bg-[#0284C7] text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-[0.98]"
               >
                 <ExternalLink className="w-4 h-4 shrink-0" />
-                <span>הרשמה ותשלום לשחמט ולארוחת שישי</span>
+                <span>הרשמה ותשלום לארוחת שישי</span>
               </a>
 
               <button
@@ -1169,7 +1171,7 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
             >
               <img
                 src={BEIT_BINA_WEEKLY_POSTER_URL}
-                alt="לו״ז שבועי בבית בינ״ה בגואה 8.11-14.11"
+                alt="לו״ז שבועי בבית בינ״ה בגואה 15.11-21.11"
                 className="w-full h-40 sm:h-44 object-cover group-hover:scale-105 transition-transform duration-300"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent flex items-end justify-between p-3">
@@ -1249,10 +1251,10 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4 text-white">
               <div>
                 <h2 className="font-display text-2xl sm:text-3xl font-bold">
-                  לו"ז שבועי — 8.11–14.11
+                  לו"ז שבועי — 15.11–21.11
                 </h2>
                 <p className="text-xs sm:text-sm text-white/80 mt-0.5">
-                  לחצו על כל פעילות להרשמה מהירה. באירועי השחמט וקבלת שבת הכפתור מוביל ישירות לקישור התשלום.
+                  לחצו על כל פעילות להרשמה מהירה. באירוע קבלת שבת הכפתור מוביל ישירות לקישור ההרשמה והתשלום.
                 </p>
               </div>
               <div className="flex items-center gap-2">
