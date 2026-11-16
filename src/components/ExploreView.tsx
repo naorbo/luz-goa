@@ -921,8 +921,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           <a
             href={`https://wa.me/972524780033?text=${encodeURIComponent(
               isHe
-                ? 'היי! אשמח לפרסם אירוע / סדנה בלוח הקהילה של LUZ גואה.'
-                : 'Hi! I would like to submit an event to LUZ Goa schedule.'
+                ? 'היי! אשמח לפרסם אירוע / סדנה בלוח של WADO (דרום גואה).'
+                : 'Hi! I would like to submit an event to WADO (South Goa).'
             )}`}
             target="_blank"
             rel="noreferrer"

@@ -27,6 +27,120 @@ const startTime = Date.now();
 let totalMessagesCaptured = 0;
 let connectionStatus = 'initializing';
 let activeUser = null;
+let activeSock = null;
+
+// Wado Operations Management Group JID (Authorized for outgoing operational/booking alerts)
+const WADO_OPERATIONS_GROUP_JID =
+  process.env.WADO_OPERATIONS_GROUP_JID || '120363433315035290@g.us';
+
+// Pending alerts queued during quiet hours (22:00-08:00 IST) or reconnect
+const pendingBookingAlerts = [];
+const processedBookingRefs = new Set();
+
+function isQuietHoursIST() {
+  const nowStr = new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour12: false });
+  const hourMatch = nowStr.match(/(\d{1,2}):\d{2}:\d{2}/);
+  const hour = hourMatch ? parseInt(hourMatch[1], 10) : 12;
+  return hour >= 22 || hour < 8;
+}
+
+function toWhatsAppJid(rawPhone) {
+  if (!rawPhone) return null;
+  let digits = String(rawPhone).replace(/[^\d]/g, '');
+  if (!digits || digits.length < 8) return null;
+  if (digits.includes('0000000') || digits.includes('1234567')) return null;
+  // Convert Israeli local 05x -> 9725x
+  if (digits.startsWith('05') && digits.length === 10) {
+    digits = '972' + digits.slice(1);
+  }
+  // Convert Indian local 10-digit mobile -> 91...
+  if (/^[6-9]\d{9}$/.test(digits)) {
+    digits = '91' + digits;
+  }
+  return `${digits}@s.whatsapp.net`;
+}
+
+async function dispatchWadoBookingAlert(payload) {
+  const ref = payload.referralCode || payload.id || '';
+  if (ref && processedBookingRefs.has(ref)) {
+    return { ok: true, deduplicated: true };
+  }
+
+  if (!activeSock || connectionStatus !== 'connected' || isQuietHoursIST()) {
+    pendingBookingAlerts.push(payload);
+    return {
+      ok: true,
+      queued: true,
+      reason: isQuietHoursIST() ? 'quiet_hours_ist' : 'socket_not_ready',
+    };
+  }
+
+  const provider = payload.provider || {};
+  const customer = payload.customer || {};
+  const bizName = provider.nameEn || provider.nameHe || 'Wado / LUZ Partner';
+  const summary = payload.serviceOrDateSummary || 'Session Booking';
+  const custName = customer.name || 'Guest';
+  const custPhone = customer.phone || 'N/A';
+
+  const groupMsg = [
+    `📅 *New Booking Alert — Wado Operations*`,
+    `🏢 *Business:* ${bizName}`,
+    `🗓️ *Session:* ${summary}`,
+    `👤 *Customer:* ${custName}`,
+    `📞 *Phone:* ${custPhone}`,
+    ref ? `🏷️ *Ref:* #${ref}` : '',
+    `✅ Logged to Google Sheets.`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  try {
+    await activeSock.sendMessage(WADO_OPERATIONS_GROUP_JID, { text: groupMsg });
+    console.log(`[Wado Bot] Sent booking alert to Wado - operations (${WADO_OPERATIONS_GROUP_JID})`);
+  } catch (err) {
+    console.error('[Wado Bot] Failed to send to Wado - operations:', err.message);
+  }
+
+  const bizJid = toWhatsAppJid(provider.phone);
+  if (bizJid) {
+    const bizMsg = [
+      `🌴 *New Booking via LUZ / Wado!*`,
+      `Hi ${provider.ownerOrHost || bizName},`,
+      `A customer just booked a session with you:`,
+      ``,
+      `👤 *Customer:* ${custName}`,
+      `📞 *WhatsApp:* ${custPhone}`,
+      `🗓️ *Details:* ${summary}`,
+      ref ? `🏷️ *Ref:* #${ref}` : '',
+      ``,
+      `Please reach out to confirm if needed. 🙏`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    try {
+      await activeSock.sendMessage(bizJid, { text: bizMsg });
+      console.log(`[Wado Bot] Sent booking update to business (${bizJid})`);
+    } catch (err) {
+      console.error(`[Wado Bot] Failed to send update to business (${bizJid}):`, err.message);
+    }
+  }
+
+  if (ref) processedBookingRefs.add(ref);
+  return { ok: true, sent: true, businessNotified: Boolean(bizJid) };
+}
+
+async function flushPendingBookingAlerts() {
+  if (!activeSock || connectionStatus !== 'connected' || isQuietHoursIST()) return;
+  while (pendingBookingAlerts.length > 0) {
+    const next = pendingBookingAlerts.shift();
+    if (next) await dispatchWadoBookingAlert(next);
+  }
+}
+
+setInterval(() => {
+  void flushPendingBookingAlerts();
+}, 5 * 60 * 1000);
 
 // Target Groups Registry
 const TARGET_GROUPS = {
@@ -477,6 +591,41 @@ const server = http.createServer((req, res) => {
     `);
   }
 
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    });
+    return res.end();
+  }
+
+  if (req.method === 'POST' && url.pathname === '/webhook/booking') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk.toString();
+      if (body.length > 100000) req.destroy();
+    });
+    req.on('end', async () => {
+      try {
+        const payload = JSON.parse(body || '{}');
+        const result = await dispatchWadoBookingAlert(payload);
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(JSON.stringify(result));
+      } catch (err) {
+        res.writeHead(400, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      }
+    });
+    return;
+  }
+
   res.writeHead(404, { 'Content-Type': 'text/plain' });
   res.end('Not Found');
 });
@@ -494,6 +643,7 @@ async function startDaemon() {
   Object.entries(TARGET_GROUPS).forEach(([jid, g]) => {
     console.log(`  - [${g.shortName}] ${g.name} (${jid})`);
   });
+  console.log(`Wado Operations Alert Group: ${WADO_OPERATIONS_GROUP_JID}`);
   console.log('Excluded: Youth center parents (120363430775078450@g.us)');
   console.log('============================================================');
 
@@ -529,9 +679,12 @@ async function startDaemon() {
       reconnectAttempts = 0;
       connectionStatus = 'connected';
       activeUser = sock.user;
+      activeSock = sock;
       console.log(`\n✅ [WhatsApp Daemon Online] Connected as: ${sock.user?.id || 'LUZ Session'}`);
       console.log(`📡 Ready & actively capturing community messages 24/7...\n`);
+      void flushPendingBookingAlerts();
     } else if (connection === 'close') {
+      activeSock = null;
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
       connectionStatus = shouldReconnect ? `reconnecting_${statusCode || 'err'}` : 'logged_out';

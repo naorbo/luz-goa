@@ -1,7 +1,7 @@
 {
-  "name": "LUZ Goa — South Goa Community OS",
-  "short_name": "LUZ Goa",
-  "description": "Community Operating System for South Goa (Colomb, Patnem, Palolem, Agonda) — Events, Youth Center, Verified Local Businesses & Home Rentals.",
+  "name": "WADO — What To Do (South Goa)",
+  "short_name": "WADO",
+  "description": "WADO (What To Do) — Curated events, trusted local businesses, Youth Center & verified stays in South Goa (Colomb, Patnem, Palolem, Agonda).",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#FAF8F5",

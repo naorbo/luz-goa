@@ -8,13 +8,14 @@ import {
   ReferralActionType,
 } from '../types/luz';
 import { isGoogleAppsScriptUrl } from './appsScriptTemplate';
+import { BRAND } from '../config/brand';
 
-const PLATFORM_SHORT_URL = 'my-luz-dc028.web.app';
+const PLATFORM_SHORT_URL = BRAND.shortHost;
 
 /**
- * Deterministically generates a short, human-readable LUZ referral code
+ * Deterministically generates a short, human-readable WADO referral code
  * from providerId + click nonce so native <a href="..."> links and onClick
- * tracking share the exact same #LUZ-XXXX code.
+ * tracking share the exact same #WADO-XXXX code.
  */
 export function generateLuzReferralCode(providerId: string, nonce: number): string {
   const now = new Date();
@@ -26,7 +27,7 @@ export function generateLuzReferralCode(providerId: string, nonce: number): stri
     hash = Math.imul(hash, 16777619);
   }
   const suffix = Math.abs(hash).toString(36).toUpperCase().slice(0, 4).padEnd(4, 'X');
-  return `LUZ-${mmdd}-${suffix}`;
+  return `${BRAND.refPrefix}-${mmdd}-${suffix}`;
 }
 
 /**
@@ -36,7 +37,7 @@ export function createBookingReferralCode(): string {
   const now = new Date();
   const mmdd = `${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
   const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `LUZ-${mmdd}-${rand}`;
+  return `${BRAND.refPrefix}-${mmdd}-${rand}`;
 }
 
 /**
@@ -105,10 +106,10 @@ export function getActionTypeLabel(action: ReferralActionType, lang: Language): 
 export function appendLuzAttributionParams(rawUrl: string, referralCode: string): string {
   try {
     const url = new URL(rawUrl);
-    url.searchParams.set('utm_source', 'luz_goa');
-    url.searchParams.set('utm_medium', 'community_platform');
-    url.searchParams.set('utm_campaign', 'provider_referral');
-    url.searchParams.set('luz_ref', referralCode);
+    url.searchParams.set('utm_source', BRAND.utmSource);
+    url.searchParams.set('utm_medium', BRAND.utmMedium);
+    url.searchParams.set('utm_campaign', BRAND.utmCampaign);
+    url.searchParams.set('wado_ref', referralCode);
     return url.toString();
   } catch {
     return rawUrl;
@@ -116,8 +117,8 @@ export function appendLuzAttributionParams(rawUrl: string, referralCode: string)
 }
 
 /**
- * Builds a 1-click WhatsApp URL to a CommunityBusiness with unmistakable LUZ Goa attribution
- * in the provider's own language ('he' or 'en') + #LUZ-XXXX referral tag.
+ * Builds a 1-click WhatsApp URL to a CommunityBusiness with unmistakable WADO attribution
+ * in the provider's own language ('he' or 'en') + #WADO-XXXX referral tag.
  */
 export function buildBusinessWhatsAppReferralUrl(
   biz: CommunityBusiness,
@@ -140,18 +141,18 @@ export function buildBusinessWhatsAppReferralUrl(
   const text =
     providerLang === 'en'
       ? [
-          `Hi ${biz.ownerNameEn}, I reached out to you via the *LUZ Goa Community Platform* (${PLATFORM_SHORT_URL}).`,
+          `Hi ${biz.ownerNameEn}, I reached out to you via *${BRAND.name}* (${BRAND.meaningEn} · ${BRAND.hubNameEn} — ${PLATFORM_SHORT_URL}).`,
           `I would love to get details / book regarding: *${itemToMention}*.`,
           cleanCustomer ? `My name: ${cleanCustomer}` : '',
-          `(LUZ Referral: #${referralCode})`,
+          `(${BRAND.name} Referral: #${referralCode})`,
         ]
           .filter(Boolean)
           .join('\n')
       : [
-          `היי ${biz.ownerNameHe}, הגעתי אליך דרך פלטפורמת הקהילה *LUZ גואה* (${PLATFORM_SHORT_URL}).`,
+          `היי ${biz.ownerNameHe}, הגעתי אליך דרך *${BRAND.name}* (${BRAND.hubNameHe} — ${PLATFORM_SHORT_URL}).`,
           `אשמח לפרטים / לתיאום לגבי: *${itemToMention}*.`,
           cleanCustomer ? `השם שלי: ${cleanCustomer}` : '',
-          `(מזהה הפניה מ-LUZ: #${referralCode})`,
+          `(מזהה הפניה מ-${BRAND.name}: #${referralCode})`,
         ]
           .filter(Boolean)
           .join('\n');
@@ -187,19 +188,19 @@ export function buildBusinessBookingConfirmationWaUrl(
   const text =
     providerLang === 'en'
       ? [
-          `Hi ${biz.ownerNameEn}, I just booked an appointment with you via the *LUZ Goa Community Platform* (${PLATFORM_SHORT_URL})!`,
+          `Hi ${biz.ownerNameEn}, I just booked an appointment with you via *${BRAND.name}* (${BRAND.hubNameEn} — ${PLATFORM_SHORT_URL})!`,
           `• Service: ${params.serviceNameEn}`,
           `• Date & Time: ${params.selectedDate} at ${params.selectedSlot}`,
           `• Client: ${params.customerName} (${params.customerPhone})`,
-          `• LUZ Booking Ref: #${params.referralCode}`,
+          `• ${BRAND.name} Booking Ref: #${params.referralCode}`,
           `Looking forward to your confirmation!`,
         ].join('\n')
       : [
-          `היי ${biz.ownerNameHe}, שריינתי אצלך תור עכשיו דרך פלטפורמת הקהילה *LUZ גואה* (${PLATFORM_SHORT_URL})!`,
+          `היי ${biz.ownerNameHe}, שריינתי אצלך תור עכשיו דרך *${BRAND.name}* (${BRAND.hubNameHe} — ${PLATFORM_SHORT_URL})!`,
           `• שירות מבוקש: ${params.serviceNameHe}`,
           `• תאריך ושעה: ${params.selectedDate} בשעה ${params.selectedSlot}`,
           `• שם וטלפון: ${params.customerName} (${params.customerPhone})`,
-          `• מזהה הזמנה ב-LUZ: #${params.referralCode}`,
+          `• מזהה הזמנה ב-${BRAND.name}: #${params.referralCode}`,
           `אשמח לאישורך!`,
         ].join('\n');
 
@@ -276,16 +277,16 @@ export function buildEntityWhatsAppReferralUrl(
     const text =
       providerLang === 'en'
         ? [
-            `Hi, I found "${entity.titleEn}" on the *LUZ Goa Community Platform* (${PLATFORM_SHORT_URL}) and would love more details.`,
+            `Hi, I found "${entity.titleEn}" on *${BRAND.name}* (${BRAND.meaningEn} · ${BRAND.hubNameEn} — ${PLATFORM_SHORT_URL}) and would love more details.`,
             details?.customerName ? `My name: ${details.customerName}` : '',
-            `(LUZ Referral: #${referralCode})`,
+            `(${BRAND.name} Referral: #${referralCode})`,
           ]
             .filter(Boolean)
             .join('\n')
         : [
-            `היי ${entity.hostName}, הגעתי דרך פלטפורמת הקהילה *LUZ גואה* (${PLATFORM_SHORT_URL}) לגבי *"${entity.titleHe}"* ואשמח לפרטים.`,
+            `היי ${entity.hostName}, הגעתי דרך *${BRAND.name}* (${BRAND.hubNameHe} — ${PLATFORM_SHORT_URL}) לגבי *"${entity.titleHe}"* ואשמח לפרטים.`,
             details?.customerName ? `השם שלי: ${details.customerName}` : '',
-            `(מזהה הפניה מ-LUZ: #${referralCode})`,
+            `(מזהה הפניה מ-${BRAND.name}: #${referralCode})`,
           ]
             .filter(Boolean)
             .join('\n');
@@ -296,26 +297,26 @@ export function buildEntityWhatsAppReferralUrl(
   const text =
     providerLang === 'en'
       ? [
-          `Hi, I just registered / requested a booking via the *LUZ Goa Community Platform* (${PLATFORM_SHORT_URL})!`,
+          `Hi, I just registered / requested a booking via *${BRAND.name}* (${BRAND.hubNameEn} — ${PLATFORM_SHORT_URL})!`,
           `• Listing: ${entity.titleEn}`,
           details?.scheduleSummary ? `• Dates / Time: ${details.scheduleSummary}` : '',
           details?.customerName
             ? `• Name: ${details.customerName} (${details.customerPhone || ''})`
             : '',
           details?.participantsCount ? `• Guests / Participants: ${details.participantsCount}` : '',
-          `• LUZ Booking Ref: #${referralCode}`,
+          `• ${BRAND.name} Booking Ref: #${referralCode}`,
         ]
           .filter(Boolean)
           .join('\n')
       : [
-          `היי ${entity.hostName}, נרשמתי / שלחתי בקשת שריון עכשיו דרך פלטפורמת *LUZ גואה* (${PLATFORM_SHORT_URL})!`,
+          `היי ${entity.hostName}, נרשמתי / שלחתי בקשת שריון עכשיו דרך *${BRAND.name}* (${BRAND.hubNameHe} — ${PLATFORM_SHORT_URL})!`,
           `• פעילות / נכס: ${entity.titleHe}`,
           details?.scheduleSummary ? `• מועד: ${details.scheduleSummary}` : '',
           details?.customerName
             ? `• שם וטלפון: ${details.customerName} (${details.customerPhone || ''})`
             : '',
           details?.participantsCount ? `• מספר משתתפים: ${details.participantsCount}` : '',
-          `• מזהה הזמנה ב-LUZ: #${referralCode}`,
+          `• מזהה הזמנה ב-${BRAND.name}: #${referralCode}`,
         ]
           .filter(Boolean)
           .join('\n');
@@ -334,7 +335,7 @@ export function formatAlertSummaryHe(event: LeadReferralEvent): string {
     : 'מבקר/ת באתר (לחיצה ישירה)';
 
   return [
-    `🔔 פנייה חדשה לספק מתוך LUZ גואה!`,
+    `🔔 פנייה חדשה לספק מתוך ${BRAND.name} (${BRAND.hubNameHe})!`,
     `• מזהה הפניה: #${event.referralCode}`,
     `• פעולה: ${actionHe}`,
     `• ספק / שירות: ${event.providerNameHe} (${event.ownerOrHostName})`,

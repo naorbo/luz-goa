@@ -1,4 +1,5 @@
 import { CommunityBusiness, Language, LuzEntity } from '../types/luz';
+import { BRAND } from '../config/brand';
 
 const AREA_COORDS: Record<string, { lat: number; lng: number }> = {
   Colomb: { lat: 15.001, lng: 74.0292 },
@@ -11,7 +12,7 @@ const AREA_COORDS: Record<string, { lat: number; lng: number }> = {
 /**
  * Dynamically updates document title, meta description, OpenGraph tags,
  * and injects Schema.org JSON-LD for Events, LocalBusinesses, and Accommodations
- * so Google Search & AI engines index live South Goa community data.
+ * so Google Search & AI engines index live community data.
  */
 export function syncSeoAndStructuredData(params: {
   activeTab: string;
@@ -25,8 +26,8 @@ export function syncSeoAndStructuredData(params: {
 
   // 1. Dynamic Title & Description per View or Selected Modal
   let title = isHe
-    ? 'LUZ גואה — מערכת הפעלה קהילתית לאירועים, בעלי עסקים, מתנ"ס ובתים בדרום גואה'
-    : 'LUZ Goa — South Goa Community OS for Events, Businesses, Youth Center & Homes';
+    ? `${BRAND.name} — ${BRAND.meaningHe} (${BRAND.hubNameHe}) | אירועים, עסקים ובתים`
+    : `${BRAND.name} — ${BRAND.meaningEn} | ${BRAND.hubNameEn} Events, Businesses & Stays`;
 
   let description = isHe
     ? 'כל מה שקורה בקולום, פטנם, פאלולם ואגונדה: לוח אירועים שבועי, מתנ"ס נוער, מטפלים ובעלי עסקים מאומתים ובתים להשכרה עם סיבים אופטיים.'
@@ -35,37 +36,37 @@ export function syncSeoAndStructuredData(params: {
   if (selectedEntity) {
     const entTitle = isHe ? selectedEntity.titleHe : selectedEntity.titleEn;
     const entDesc = isHe ? selectedEntity.descriptionHe : selectedEntity.descriptionEn;
-    title = `${entTitle} (${selectedEntity.area}) | LUZ Goa`;
+    title = `${entTitle} (${selectedEntity.area}) | ${BRAND.name}`;
     description = entDesc.slice(0, 160);
   } else {
     switch (activeTab) {
       case 'businesses':
         title = isHe
-          ? 'אינדקס בעלי עסקים ומטפלים בדרום גואה | LUZ Goa'
-          : 'Verified Community Businesses & Therapists in South Goa | LUZ Goa';
+          ? `אינדקס בעלי עסקים ומטפלים בדרום גואה | ${BRAND.name}`
+          : `Verified Local Businesses & Therapists in South Goa | ${BRAND.name}`;
         break;
       case 'youth_center':
         title = isHe
-          ? 'מתנ"ס קולום לנוער וילדים בדרום גואה | LUZ Goa'
-          : 'Colomb Youth Center (Ages 11–15) — South Goa Community | LUZ Goa';
+          ? `מתנ"ס קולום לנוער וילדים בדרום גואה | ${BRAND.name}`
+          : `Colomb Youth Center (Ages 11–15) — South Goa | ${BRAND.name}`;
         break;
       case 'beit_bina':
         title = isHe
-          ? 'בית בינ"ה בגואה — לו"ז שבועי, הרשמה לאירועים וקבלת שבת | LUZ Goa'
-          : 'Beit BINA in Goa — Weekly Schedule, Workshops & Kabbalat Shabbat | LUZ Goa';
+          ? `בית בינ"ה בגואה — לו"ז שבועי, הרשמה לאירועים וקבלת שבת | ${BRAND.name}`
+          : `Beit BINA in Goa — Weekly Schedule, Workshops & Kabbalat Shabbat | ${BRAND.name}`;
         description = isHe
           ? 'הלו"ז השבועי של בית בינ"ה בגואה (8.11–14.11): טורניר שחמט וג׳חנון, אימוני Movement וקליסטניקס, לימוד משותף לחג הדיוואלי, סדנאות וקבלת שבת ישראלית חילונית.'
           : 'Weekly schedule at Beit BINA in Goa: Chess tournament & Jachnun, Movement & Calisthenics, Diwali learning, workshops, and Israeli Kabbalat Shabbat.';
         break;
       case 'ben':
         title = isHe
-          ? 'הבוט "בן" — עוזר הוואטסאפ החכם של קהילת גואה | LUZ Goa'
-          : 'Meet "Ben" — South Goa WhatsApp Community AI Assistant | LUZ Goa';
+          ? `הבוט "בן" — עוזר הוואטסאפ החכם של קהילת גואה | ${BRAND.name}`
+          : `Meet "Ben" — South Goa WhatsApp Community AI Assistant | ${BRAND.name}`;
         break;
       case 'provider':
         title = isHe
-          ? 'פרסום אירוע, סדנה או בית להשכרה בגואה | LUZ Goa'
-          : 'Publish an Event, Class, or Home Rental in South Goa | LUZ Goa';
+          ? `פרסום אירוע, סדנה או בית להשכרה בגואה | ${BRAND.name}`
+          : `Publish an Event, Class, or Home Rental | ${BRAND.name}`;
         break;
     }
   }
@@ -77,8 +78,8 @@ export function syncSeoAndStructuredData(params: {
 
   const canonicalUrl =
     activeTab && activeTab !== 'events'
-      ? `https://my-luz-dc028.web.app/?tab=${encodeURIComponent(activeTab)}`
-      : 'https://my-luz-dc028.web.app/';
+      ? `${BRAND.canonicalUrl}/?tab=${encodeURIComponent(activeTab)}`
+      : `${BRAND.canonicalUrl}/`;
   setMetaContent('property', 'og:url', canonicalUrl);
   const canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
   if (canonicalEl) {

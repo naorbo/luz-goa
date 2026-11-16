@@ -16,6 +16,17 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | אוטומציית הזמנות לגוגל שיטס + עדכון עסק + בוט וואטסאפ לקבוצת `Wado - operations` (`App.tsx`, `BusinessProfileModal.tsx`, `luz-community-daemon.cjs`):**
+  - חיבור `handleBookBusinessSlot` ו-`handleConfirmBooking` ב-`src/App.tsx` לשיגור אוטומטי של `handleTrackReferral` (`slot_booking` / `event_rsvp`) עם פרטי הלקוח, העסק, התאריך, השעה והמחיר ל-Google Apps Script -> **Google Sheets** ומייל התראה.
+  - שדרוג `scripts/luz-community-daemon.cjs` עם נקודת קצה `POST /webhook/booking` ופונקציית `dispatchWadoBookingAlert` ששולחת הודעת וואטסאפ אוטומטית לקבוצת הניהול **`Wado - operations`** (`120363433315035290@g.us`) וגם הודעת עדכון ישירה למספר הוואטסאפ של העסק (בכפוף למנעול שעות שקטות `22:00–08:00 IST`).
+  - שליחת הודעת העדכון באנגלית לקבוצת **`Wado - operations`** (`3EB0083EE878EE75A26149`), כולל הקישורים ל-6 העסקים, הוראות פורטל הספקים (`Luz2026`), ועדכון על התהליך הפתוח של החלפת הדומיין ל-**Wado**.
+  - נבנה ונפרס ל-Firebase Hosting (`https://my-luz-dc028.web.app/`).
+- [x] **2026-11-16 | פורטל ספקים ומארחים, שער סיסמה (`Luz2026`), עריכת אירועים קיימים והוספת אירועים עתידיים (`providerAuth.ts`, `App.tsx`, `EventsManagerView.tsx`, `BusinessesView.tsx`, `BusinessProfileModal.tsx`, `ExploreView.tsx`):**
+  - הוטמע פורטל ספקים ומארחים מלא המאפשר לכל מארגן/ספק לערוך אירועים קיימים או להוסיף סדנאות ואירועים עתידיים עבור העסק שלו ישירות מהאתר.
+  - יצירת מנגנון שער מארח (`verifyProviderPasscode` ב-`src/utils/providerAuth.ts` עם קוד ברירת-מחדל `Luz2026`), הנשמר ב-Session/Local Storage ללא צורך בהתחברות Google מורכבת.
+  - ב-`BusinessProfileModal` נוספו כפתורי "עריכת אירוע" (`✏️`) עבור כל אירוע מקושר, וכפתור "+ הוספת אירוע / סדנה לעסק" (`+ Add Event / Class`) המעביר ישירות לעורך האירועים כשהוא ממולא מראש בפרטי העסק.
+  - ב-`EventsManagerView` נוספה תמיכה בעריכת שמות באנגלית ללא חובת עברית, קישור אוטומטי של `businessId`, וקבלת פרמטרי `edit_event` / `add_for_biz` / `tab=events_admin` דרך ה-URL.
+  - נבנה ונפרס בהצלחה ל-Firebase Hosting בכתובת הקנונית `https://my-luz-dc028.web.app` ונדחף ל-Git master (`f8b9f83`).
 - [x] **2026-11-16 | הפרדת הרשאות (Super Admin מול Youth Center Admin), הוספת אושרי ושליחת הודעת וואטסאפ אישית (`firebase.ts`, `App.tsx`, `firestore.rules`):**
   - הוגדרה היררכיית תפקידים מובחנת: `isSuperAdmin` בלבד עבור `luzschedu@gmail.com` (גישה מלאה לטאבים `admin`, `events_admin`, `provider` ולסביבת ה-TEST), ו-`isYouthCenterAdmin` עבור `Oshrimiller@gmail.com` ו-`noy.lampelz@gmail.com` (הרשאות עריכה, הוספה, ניהול אירועים וצפייה ברשימות נרשמים למרכז הנוער בלבד).
   - עדכון `firestore.rules` כך שמנהלי מרכז הנוער מורשים לעדכן ולמחוק אך ורק ישויות עם `isYouthCenter == true`, ולקרוא/לנהל את קולקציות `families` ו-`bookings`.

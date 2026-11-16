@@ -79,7 +79,7 @@ export const ScrollCraftHero: React.FC<ScrollCraftHeroProps> = ({
 
   return (
     <section
-      aria-label={isHe ? 'ברוכים הבאים ל-LUZ גואה' : 'Welcome to LUZ Goa'}
+      aria-label={isHe ? 'ברוכים הבאים ל-WADO דרום גואה' : 'Welcome to WADO · South Goa'}
       className="pt-4 pb-8 md:pt-6 md:pb-10"
     >
       <div className="hallmark-well-gold p-6 sm:p-8 lg:p-10">

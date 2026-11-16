@@ -267,7 +267,7 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
           <div className="flex items-center gap-2 text-xs">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="font-semibold text-sand-100">
-              {isHe ? 'דף עסק רשמי ב-LUZ Goa' : 'Official LUZ Goa Business Page'}
+              {isHe ? 'דף עסק רשמי ב-WADO' : 'Official WADO Business Page'}
             </span>
             <span className="hidden sm:inline text-canopy-400">•</span>
             <span className="hidden sm:inline text-ochre-400 font-mono">
@@ -609,12 +609,6 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
                         notes,
                       });
 
-                      trackProfileLead(
-                        'whatsapp_click',
-                        resolvedRef,
-                        `${matchedOffer?.nameHe || business.specialtyHe} | ${selectedDate} ${selectedSlot}`
-                      );
-
                       return {
                         whatsappUrl: buildBusinessBookingConfirmationWaUrl(business, {
                           referralCode: resolvedRef,
@@ -945,7 +939,7 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
               <div className="rounded-2xl bg-gradient-to-r from-canopy-950 via-canopy-900 to-canopy-950 p-6 text-sand-50 border border-ochre-500/30 shadow-lg space-y-3">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ochre-400 text-canopy-950 font-bold text-xs">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>{isHe ? 'היתרון של LUZ לעסקים מקומיים בגואה' : 'Why Local Businesses Love LUZ'}</span>
+                  <span>{isHe ? 'היתרון של WADO לעסקים מקומיים' : 'Why Local Businesses Love WADO'}</span>
                 </div>
                 <h3 className="font-display text-xl font-bold text-white">
                   {isHe

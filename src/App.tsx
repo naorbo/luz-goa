@@ -638,6 +638,32 @@ export function App() {
     if (updatedEntityToSync) {
       void saveDocumentToFirestore(appEnv, 'entities', updatedEntityToSync);
     }
+
+    const matchedEnt = entities.find((e) => e.id === newBk.entityId);
+    handleTrackReferral({
+      referralCode: record.referralCode || createBookingReferralCode(),
+      actionType:
+        matchedEnt?.type === 'rental'
+          ? 'rental_booking'
+          : newBk.selectedSlot
+          ? 'slot_booking'
+          : 'event_rsvp',
+      providerId: matchedEnt?.businessId || matchedEnt?.id || newBk.entityId,
+      providerNameHe: matchedEnt?.titleHe || newBk.entityTitleHe,
+      providerNameEn: matchedEnt?.titleEn || newBk.entityTitleEn,
+      ownerOrHostName: matchedEnt?.hostName || 'Community Host',
+      providerPhone: matchedEnt?.hostPhone || '+972-52-478-0033',
+      providerCategoryOrType: matchedEnt?.type || newBk.entityType,
+      area: matchedEnt?.area || 'Colomb',
+      providerContactLang: 'en',
+      customerName: record.customerName,
+      customerPhone: record.customerPhone,
+      serviceOrDateSummary: `${newBk.selectedServiceOffer || newBk.entityTitleEn} | ${
+        newBk.selectedDate || matchedEnt?.date || ''
+      } ${newBk.selectedSlot || matchedEnt?.startTime || ''} | ${record.participantsCount} pax | ${
+        record.totalPrice
+      } ${record.currency}${record.notes ? ` | Notes: ${record.notes}` : ''}`,
+    });
   };
 
   const handleAddEntity = (newEntity: LuzEntity) => {
@@ -771,6 +797,27 @@ export function App() {
     if (updatedBizToSync) {
       void saveDocumentToFirestore(appEnv, 'businesses', updatedBizToSync);
     }
+
+    const matchedBiz = businesses.find((b) => b.id === businessId);
+    handleTrackReferral({
+      referralCode: record.referralCode || createBookingReferralCode(),
+      actionType: 'slot_booking',
+      providerId: matchedBiz?.id || businessId,
+      providerNameHe: matchedBiz?.businessNameHe || newBk.entityTitleHe,
+      providerNameEn: matchedBiz?.businessNameEn || newBk.entityTitleEn,
+      ownerOrHostName: matchedBiz?.ownerNameEn || matchedBiz?.ownerNameHe || 'Business Owner',
+      providerPhone: matchedBiz?.phone || '+972-52-478-0033',
+      providerCategoryOrType: matchedBiz?.category || 'business',
+      area: matchedBiz?.area || 'Colomb',
+      providerContactLang: 'en',
+      customerName: record.customerName,
+      customerPhone: record.customerPhone,
+      serviceOrDateSummary: `${newBk.selectedServiceOffer || matchedBiz?.specialtyEn || newBk.entityTitleEn} | ${
+        newBk.selectedDate || ''
+      } ${newBk.selectedSlot || ''} | ${record.totalPrice} ${record.currency}${
+        record.notes ? ` | Notes: ${record.notes}` : ''
+      }`,
+    });
   };
 
   const handleUpdateBusiness = (updatedBiz: CommunityBusiness) => {
@@ -1061,20 +1108,25 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveTab('explore')}
-              aria-label="LUZ Goa Home"
+              aria-label="WADO Home"
               className="flex items-center gap-3 text-start group focus:outline-none"
             >
-              <div className="w-10 h-10 rounded-2xl bg-accent text-white font-display font-bold text-lg flex items-center justify-center shadow-sm">
-                L
+              <div className="w-10 h-10 rounded-2xl bg-accent text-white font-display font-black text-lg flex items-center justify-center shadow-sm">
+                W
               </div>
               <div>
-                <div className="font-display text-xl font-bold text-ink group-hover:text-accent transition-colors leading-tight">
-                  LUZ Goa
+                <div className="flex items-center gap-2">
+                  <span className="font-display text-xl font-black tracking-tight text-ink group-hover:text-accent transition-colors leading-tight">
+                    WADO
+                  </span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-paper-2 text-accent border border-rule">
+                    South Goa
+                  </span>
                 </div>
                 <div className="text-xs text-muted hidden sm:block">
                   {isHe
-                    ? 'אירועים, בעלי מקצוע ובתים בדרום גואה'
-                    : 'South Goa Events, Pros & Homes'}
+                    ? 'מה עושים היום · אירועים, עסקים ובתים'
+                    : 'What To Do · Events, Local Pros & Stays'}
                 </div>
               </div>
             </button>

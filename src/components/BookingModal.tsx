@@ -318,7 +318,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
     if (reminderChannel === 'calendar_ics' || reminderChannel === 'both') {
       downloadIcsFile({
-        title: `${title} (LUZ Goa)`,
+        title: `${title} (WADO)`,
         description: `${description}\nHost: ${hostDisplay} (${entity.hostPhone})\nLUZ Ref: #${bookingRef}`,
         location,
         startDate: entity.type === 'rental' ? rentalFrom : selectedDate,
@@ -332,7 +332,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   };
 
   const gcalUrl = buildGoogleCalendarUrl({
-    title: `${title} (LUZ Goa)`,
+    title: `${title} (WADO)`,
     description,
     location,
     startDate: entity.type === 'rental' ? rentalFrom : selectedDate,
@@ -409,17 +409,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 {confirmedRefCode && (
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sand-200/80 border border-sand-300 text-xs font-mono font-bold text-canopy-900 tabular-nums">
                     <Hash className="w-3.5 h-3.5 text-terracotta-500" />
-                    <span>{isHe ? 'מזהה הפניה מ-LUZ:' : 'LUZ Referral:'} #{confirmedRefCode}</span>
+                    <span>{isHe ? 'מזהה הפניה מ-WADO:' : 'WADO Referral:'} #{confirmedRefCode}</span>
                   </div>
                 )}
                 <p className="text-sm text-canopy-600 max-w-md mx-auto">
                   {hasValidHostPhone
                     ? isHe
-                      ? `שריינו עבור ${customerName}. נשלחה התראה למערכת LUZ, בלחיצה על כפתור הוואטסאפ המארח יראה שהגעתם דרך פלטפורמת LUZ גואה.`
-                      : `Reserved for ${customerName}. Click the WhatsApp button below so the host immediately sees your LUZ Goa booking reference.`
+                      ? `שריינו עבור ${customerName}. נשלחה התראה למערכת WADO, בלחיצה על כפתור הוואטסאפ המארח יראה שהגעתם דרך פלטפורמת WADO.`
+                      : `Reserved for ${customerName}. Click the WhatsApp button below so the host immediately sees your WADO booking reference.`
                     : isHe
-                    ? `שריינו עבור ${customerName}. פרטי השריון נקלטו בלוח הקהילה של LUZ גואה.`
-                    : `Reserved for ${customerName}. Your RSVP has been recorded on the LUZ Goa board.`}
+                    ? `שריינו עבור ${customerName}. פרטי השריון נקלטו בלוח של WADO.`
+                    : `Reserved for ${customerName}. Your RSVP has been recorded on the WADO board.`}
                 </p>
               </div>
 
@@ -428,7 +428,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <a
                     href={buildEntityWhatsAppReferralUrl(
                       entity,
-                      confirmedRefCode || 'LUZ-RSVP',
+                      confirmedRefCode || 'WADO-RSVP',
                       'booked',
                       {
                         customerName,
@@ -463,8 +463,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   >
                     <MessageSquare className="w-4 h-4" />
                     {isHe
-                      ? 'שליחת אישור בוואטסאפ למארח (עם שיוך LUZ)'
-                      : 'Send LUZ Booking to Host on WhatsApp'}
+                      ? 'שליחת אישור בוואטסאפ למארח (עם שיוך WADO)'
+                      : 'Send WADO Booking to Host on WhatsApp'}
                   </a>
                 ) : entity.whatsappGroupUrl ? (
                   <a
@@ -519,7 +519,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       metadata: { method: 'ics_download' },
                     });
                     downloadIcsFile({
-                      title: `${title} (LUZ Goa)`,
+                      title: `${title} (WADO)`,
                       description: `${description}\nLUZ Ref: #${confirmedRefCode}`,
                       location,
                       startDate: entity.type === 'rental' ? rentalFrom : selectedDate,
@@ -549,7 +549,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   onClick={onClose}
                   className="text-sm font-medium text-canopy-600 underline underline-offset-4 hover:text-canopy-900"
                 >
-                  {isHe ? 'חזרה ללוח LUZ' : 'Back to LUZ Schedule'}
+                  {isHe ? 'חזרה ללוח WADO' : 'Back to WADO Schedule'}
                 </button>
               </div>
             </div>

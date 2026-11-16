@@ -1,4 +1,5 @@
 import { LuzEntity } from '../types/luz';
+import { BRAND } from '../config/brand';
 const DAY_NAMES_HE = ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'יום שבת'];
 const DAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -26,11 +27,10 @@ export interface ShareResult {
   shareText: string;
 }
 
-export const CANONICAL_SITE_URL = 'https://my-luz-dc028.web.app';
+export const CANONICAL_SITE_URL = BRAND.canonicalUrl;
 
 /**
  * Builds the canonical shareable URL for a given event entity.
- * Strictly uses https://my-luz-dc028.web.app/ across the entire project.
  */
 export function buildEventShareUrl(
   entityId: string,
@@ -79,18 +79,18 @@ export function buildEventShareContent(
   let text = '';
   if (options?.wasRegistered) {
     text = isHe
-      ? `היי! נרשמתי ל"${title}" ב-LUZ דרום גואה${scheduleStr}. חשבתי שזה יעניין אותך, בוא/י נלך יחד! לפרטים והרשמה:`
-      : `Hey! I just registered for "${title}" on LUZ South Goa${scheduleStr}. Thought you might like it too, check it out:`;
+      ? `היי! נרשמתי ל"${title}" ב-${BRAND.name} (${BRAND.hubNameHe})${scheduleStr}. חשבתי שזה יעניין אותך, בוא/י נלך יחד! לפרטים והרשמה:`
+      : `Hey! I just registered for "${title}" on ${BRAND.name} (${BRAND.hubNameEn})${scheduleStr}. Thought you might like it too, check it out:`;
   } else {
     text = isHe
-      ? `היי! ראיתי את "${title}" ב-LUZ דרום גואה${scheduleStr} וחשבתי שזה יעניין אותך! לפרטים והרשמה:`
-      : `Hey! Check out "${title}" on LUZ South Goa${scheduleStr}:`;
+      ? `היי! ראיתי את "${title}" ב-${BRAND.name} (${BRAND.hubNameHe})${scheduleStr} וחשבתי שזה יעניין אותך! לפרטים והרשמה:`
+      : `Hey! Check out "${title}" on ${BRAND.name} (${BRAND.hubNameEn})${scheduleStr}:`;
   }
 
   const fullMessage = `${text}\n${url}`;
 
   return {
-    title: `LUZ Goa: ${title}`,
+    title: `${BRAND.name} (${BRAND.hubNameEn}): ${title}`,
     text,
     url,
     fullMessage,
