@@ -17,9 +17,19 @@ import {
 } from 'firebase/auth';
 
 export const AUTHORIZED_ADMIN_EMAIL = 'luzschedu@gmail.com';
-export const AUTHORIZED_ADMIN_EMAILS: readonly string[] = [
+
+export const AUTHORIZED_SUPER_ADMIN_EMAILS: readonly string[] = [
   'luzschedu@gmail.com',
+];
+
+export const AUTHORIZED_YOUTH_CENTER_ADMIN_EMAILS: readonly string[] = [
   'noy.lampelz@gmail.com',
+  'oshrimiller@gmail.com',
+];
+
+export const AUTHORIZED_ADMIN_EMAILS: readonly string[] = [
+  ...AUTHORIZED_SUPER_ADMIN_EMAILS,
+  ...AUTHORIZED_YOUTH_CENTER_ADMIN_EMAILS,
 ];
 
 export interface LuzFirebaseWebConfig {
@@ -164,6 +174,30 @@ export function getLuzFirestore(): { app: FirebaseApp; db: Firestore; auth: Auth
   }
 }
 
+export function isSuperAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return AUTHORIZED_SUPER_ADMIN_EMAILS.includes(email.trim().toLowerCase());
+}
+
+export function isYouthCenterAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return (
+    AUTHORIZED_YOUTH_CENTER_ADMIN_EMAILS.includes(normalized) ||
+    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(normalized)
+  );
+}
+
+export function isSuperAdminUser(user: User | null): boolean {
+  if (!user || !user.email) return false;
+  return isSuperAdminEmail(user.email) && user.emailVerified !== false;
+}
+
+export function isYouthCenterAdminUser(user: User | null): boolean {
+  if (!user || !user.email) return false;
+  return isYouthCenterAdminEmail(user.email) && user.emailVerified !== false;
+}
+
 export function isAuthorizedAdminUser(user: User | null): boolean {
   if (!user || !user.email) return false;
   return (
@@ -172,19 +206,37 @@ export function isAuthorizedAdminUser(user: User | null): boolean {
   );
 }
 
+export interface AdminAuthState {
+  isAdmin: boolean;
+  isSuperAdmin: boolean;
+  isYouthCenterAdmin: boolean;
+  email: string | null;
+  loading: boolean;
+}
+
 export function subscribeToAdminAuth(
-  onChange: (state: { isAdmin: boolean; email: string | null; loading: boolean }) => void
+  onChange: (state: AdminAuthState) => void
 ): () => void {
   const ctx = getLuzFirestore();
   if (!ctx) {
-    onChange({ isAdmin: false, email: null, loading: false });
+    onChange({
+      isAdmin: false,
+      isSuperAdmin: false,
+      isYouthCenterAdmin: false,
+      email: null,
+      loading: false,
+    });
     return () => {};
   }
 
   return onAuthStateChanged(ctx.auth, (user) => {
-    const isAdmin = isAuthorizedAdminUser(user);
+    const isSuper = isSuperAdminUser(user);
+    const isYC = isYouthCenterAdminUser(user);
+    const isAdmin = isSuper || isYC;
     onChange({
       isAdmin,
+      isSuperAdmin: isSuper,
+      isYouthCenterAdmin: isYC,
       email: user?.email || null,
       loading: false,
     });
@@ -194,6 +246,8 @@ export function subscribeToAdminAuth(
 export async function signInAsLuzAdmin(): Promise<{
   ok: boolean;
   email?: string;
+  isSuperAdmin?: boolean;
+  isYouthCenterAdmin?: boolean;
   errorHe?: string;
   errorEn?: string;
 }> {
@@ -226,7 +280,15 @@ export async function signInAsLuzAdmin(): Promise<{
       };
     }
 
-    return { ok: true, email };
+    const isSuper = isSuperAdminUser(result.user);
+    const isYC = isYouthCenterAdminUser(result.user);
+
+    return {
+      ok: true,
+      email,
+      isSuperAdmin: isSuper,
+      isYouthCenterAdmin: isYC,
+    };
   } catch (err: any) {
     const code = err?.code || '';
     const rawMsg = err?.message || '';

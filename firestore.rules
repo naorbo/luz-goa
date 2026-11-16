@@ -12,12 +12,23 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isAdmin() {
+    function isSuperAdmin() {
       return isSignedIn() && (
         request.auth.token.email == 'luzschedu@gmail.com' ||
-        (request.auth.token.email == 'noy.lampelz@gmail.com' && request.auth.token.email_verified == true) ||
         request.auth.token.admin == true
       );
+    }
+
+    function isYouthCenterAdmin() {
+      return isSignedIn() && (
+        isSuperAdmin() ||
+        ((request.auth.token.email == 'noy.lampelz@gmail.com' || request.auth.token.email == 'oshrimiller@gmail.com')
+         && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isAdmin() {
+      return isSuperAdmin();
     }
 
     function isValidEnv(env) {
@@ -80,6 +91,7 @@ service cloud.firestore {
         && request.resource.data.keys().size() <= 45;
       allow update: if isValidEnv(env) && (
         isAdmin() ||
+        (isYouthCenterAdmin() && resource.data.get('isYouthCenter', false) == true) ||
         // Customers booking a slot/range can only increment rsvpCount by 1..10 and update bookedSlots/bookedRanges
         (request.resource.data.id == resource.data.id
          && request.resource.data.type == resource.data.type
@@ -101,7 +113,7 @@ service cloud.firestore {
          && request.resource.data.volunteers is list
          && request.resource.data.volunteers.size() <= 20)
       );
-      allow delete: if isValidEnv(env) && isAdmin();
+      allow delete: if isValidEnv(env) && (isAdmin() || (isYouthCenterAdmin() && resource.data.get('isYouthCenter', false) == true));
     }
 
     // 2. Community Businesses Directory
@@ -132,7 +144,7 @@ service cloud.firestore {
 
     // 3. Bookings & Appointments (PII Protected — Admin-only read)
     match /envs/{env}/bookings/{bookingId} {
-      allow read: if isValidEnv(env) && isAdmin();
+      allow read: if isValidEnv(env) && (isAdmin() || isYouthCenterAdmin());
       allow create: if isValidEnv(env)
         && request.resource.data.id == bookingId
         && isSafeString(request.resource.data.customerName, 2, 100)
@@ -142,12 +154,12 @@ service cloud.firestore {
         && request.resource.data.participantsCount <= 20
         && request.resource.data.status == 'confirmed'
         && request.resource.data.keys().size() <= 22;
-      allow update, delete: if isValidEnv(env) && isAdmin();
+      allow update, delete: if isValidEnv(env) && (isAdmin() || isYouthCenterAdmin());
     }
 
     // 4. Youth Center Families Registration (PII Protected — Admin-only read)
     match /envs/{env}/families/{familyId} {
-      allow read: if isValidEnv(env) && isAdmin();
+      allow read: if isValidEnv(env) && (isAdmin() || isYouthCenterAdmin());
       allow create: if isValidEnv(env)
         && request.resource.data.id == familyId
         && isSafeString(request.resource.data.parentName, 2, 100)
@@ -157,7 +169,7 @@ service cloud.firestore {
         && request.resource.data.children.size() >= 1
         && request.resource.data.children.size() <= 10
         && request.resource.data.keys().size() <= 15;
-      allow update, delete: if isValidEnv(env) && isAdmin();
+      allow update, delete: if isValidEnv(env) && (isAdmin() || isYouthCenterAdmin());
     }
 
     // 5. Lead Referrals (#LUZ-XXXX) — Write-only telemetry, Admin-only read

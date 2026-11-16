@@ -54,6 +54,8 @@ import {
   signInAsLuzAdmin,
   signOutLuzAdmin,
   AUTHORIZED_ADMIN_EMAIL,
+  isSuperAdminEmail,
+  isYouthCenterAdminEmail,
 } from './config/firebase';
 import {
   enforceRateLimit,
@@ -244,8 +246,10 @@ export function App() {
   const [firestoreProjectId, setFirestoreProjectId] = useState<string>('');
   const [firebaseEpoch, setFirebaseEpoch] = useState<number>(0);
 
-  // Strict Admin Authentication State (only luzschedu@gmail.com unlocks Admin & TEST)
+  // Admin Authentication State
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState<boolean>(false);
+  const [isYouthCenterAdmin, setIsYouthCenterAdmin] = useState<boolean>(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [showAdminLoginModal, setShowAdminLoginModal] = useState<boolean>(() =>
     isAdminUnlockRequestedInUrl()
@@ -332,9 +336,17 @@ export function App() {
   useEffect(() => {
     const unsubscribeAuth = subscribeToAdminAuth((authState) => {
       setIsAdminAuthenticated(authState.isAdmin);
+      setIsSuperAdmin(authState.isSuperAdmin);
+      setIsYouthCenterAdmin(authState.isYouthCenterAdmin);
       setAdminEmail(authState.email);
       if (!authState.isAdmin) {
-        setActiveTab((prev) => (prev === 'admin' ? 'explore' : prev));
+        setActiveTab((prev) => (['admin', 'events_admin', 'provider'].includes(prev) ? 'explore' : prev));
+        setStore((prev) => (prev.env === 'test' ? loadStoreForEnvironment('prod') : prev));
+      } else if (!authState.isSuperAdmin) {
+        // Matnas/Youth Center admins are strictly limited to Youth Center only
+        setActiveTab((prev) =>
+          ['admin', 'events_admin', 'provider', 'ben'].includes(prev) ? 'youth_center' : prev
+        );
         setStore((prev) => (prev.env === 'test' ? loadStoreForEnvironment('prod') : prev));
       }
     });
@@ -407,7 +419,7 @@ export function App() {
   }, [appEnv, activeTab]);
 
   const handleSwitchEnvironment = (nextEnv: AppEnvironment) => {
-    if (nextEnv === 'test' && !isAdminAuthenticated) return;
+    if (nextEnv === 'test' && !isSuperAdmin) return;
     if (nextEnv === appEnv) return;
     setSelectedEntity(null);
     if (nextEnv !== 'test' && activeTab === 'ben') {
@@ -423,10 +435,17 @@ export function App() {
     const res = await signInAsLuzAdmin();
     setAdminSigningIn(false);
     if (res.ok) {
+      const email = res.email || AUTHORIZED_ADMIN_EMAIL;
+      const superAdmin = Boolean(res.isSuperAdmin);
+      const ycAdmin = Boolean(res.isYouthCenterAdmin);
       setIsAdminAuthenticated(true);
-      setAdminEmail(res.email || AUTHORIZED_ADMIN_EMAIL);
+      setIsSuperAdmin(superAdmin);
+      setIsYouthCenterAdmin(ycAdmin);
+      setAdminEmail(email);
       setShowAdminLoginModal(false);
-      if (activeTab !== 'youth_center') {
+      if (!superAdmin) {
+        setActiveTab('youth_center');
+      } else if (activeTab !== 'youth_center') {
         setActiveTab('admin');
       }
     } else {
@@ -437,8 +456,12 @@ export function App() {
   const handleAdminSignOut = async () => {
     await signOutLuzAdmin();
     setIsAdminAuthenticated(false);
+    setIsSuperAdmin(false);
+    setIsYouthCenterAdmin(false);
     setAdminEmail(null);
-    if (activeTab === 'admin') setActiveTab('explore');
+    if (['admin', 'events_admin', 'provider'].includes(activeTab)) {
+      setActiveTab('explore');
+    }
     if (appEnv === 'test') {
       updateUrlForEnvironment('prod');
       setStore(loadStoreForEnvironment('prod'));
@@ -891,7 +914,7 @@ export function App() {
       icon: Sparkles,
       badge: CORE_BEIT_BINA_EVENTS.length,
     },
-    ...(isAdminAuthenticated
+    ...(isSuperAdmin
       ? [
           {
             id: 'events_admin' as ActiveTab,
@@ -949,45 +972,49 @@ export function App() {
             <div className="flex items-center gap-2">
               {isAdminAuthenticated && (
                 <>
-                  <div
-                    className="inline-flex items-center bg-paper-2 p-1 rounded-full border border-rule"
-                    role="group"
-                    aria-label="Environment Switcher"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleSwitchEnvironment('prod')}
-                      className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-                        appEnv === 'prod'
-                          ? 'bg-ink text-paper'
-                          : 'text-ink-2 hover:text-ink'
-                      }`}
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>PROD</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSwitchEnvironment('test')}
-                      className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-                        appEnv === 'test'
-                          ? 'bg-accent text-white'
-                          : 'text-ink-2 hover:text-ink'
-                      }`}
-                    >
-                      <FlaskConical className="w-3.5 h-3.5" />
-                      <span>TEST</span>
-                    </button>
-                  </div>
+                  {isSuperAdmin && (
+                    <>
+                      <div
+                        className="inline-flex items-center bg-paper-2 p-1 rounded-full border border-rule"
+                        role="group"
+                        aria-label="Environment Switcher"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSwitchEnvironment('prod')}
+                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                            appEnv === 'prod'
+                              ? 'bg-ink text-paper'
+                              : 'text-ink-2 hover:text-ink'
+                          }`}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>PROD</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSwitchEnvironment('test')}
+                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                            appEnv === 'test'
+                              ? 'bg-accent text-white'
+                              : 'text-ink-2 hover:text-ink'
+                          }`}
+                        >
+                          <FlaskConical className="w-3.5 h-3.5" />
+                          <span>TEST</span>
+                        </button>
+                      </div>
 
-                  <button
-                    type="button"
-                    onClick={handleResetEnvironment}
-                    title={isHe ? 'איפוס נתונים' : 'Reset Data'}
-                    className="p-2 rounded-full bg-paper-2 hover:bg-paper-3 text-ink transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
+                      <button
+                        type="button"
+                        onClick={handleResetEnvironment}
+                        title={isHe ? 'איפוס נתונים' : 'Reset Data'}
+                        className="p-2 rounded-full bg-paper-2 hover:bg-paper-3 text-ink transition-colors"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
 
                   <button
                     type="button"
@@ -1068,8 +1095,8 @@ export function App() {
           <ExploreView
             entities={entities}
             lang={lang}
-            appEnv={isAdminAuthenticated ? appEnv : 'prod'}
-            isAdmin={isAdminAuthenticated}
+            appEnv={isSuperAdmin ? appEnv : 'prod'}
+            isAdmin={isSuperAdmin}
             userProfile={userProfile}
             onSelectEntity={(ent) => setSelectedEntity(ent)}
             onOpenBenBot={() => setActiveTab('ben')}
@@ -1093,8 +1120,8 @@ export function App() {
             businesses={businesses}
             entities={entities}
             lang={lang}
-            appEnv={isAdminAuthenticated ? appEnv : 'prod'}
-            isAdmin={isAdminAuthenticated}
+            appEnv={isSuperAdmin ? appEnv : 'prod'}
+            isAdmin={isSuperAdmin}
             defaultUserName={userProfile.name}
             defaultUserPhone={userProfile.phone}
             onAddBusiness={handleAddBusiness}
@@ -1107,13 +1134,13 @@ export function App() {
           />
         )}
 
-        {activeTab === 'ben' && appEnv === 'test' && (
+        {activeTab === 'ben' && appEnv === 'test' && isSuperAdmin && (
           <BenBotView
             entities={entities}
             businesses={businesses}
             userProfile={userProfile}
             lang={lang}
-            appEnv={isAdminAuthenticated ? appEnv : 'prod'}
+            appEnv={appEnv}
             onUpdateProfile={handleUpdateProfile}
             onSelectEntity={(ent) => setSelectedEntity(ent)}
             onNavigateToBusinesses={() => setActiveTab('businesses')}
@@ -1143,7 +1170,7 @@ export function App() {
         {activeTab === 'beit_bina' && (
           <BeitBinaView
             lang={lang}
-            isAdmin={isAdminAuthenticated}
+            isAdmin={isSuperAdmin}
             entities={entities}
             bookings={bookings}
             onAddEntity={handleAddEntity}
@@ -1155,18 +1182,18 @@ export function App() {
           />
         )}
 
-        {isAdminAuthenticated && activeTab === 'events_admin' && (
+        {isSuperAdmin && activeTab === 'events_admin' && (
           <EventsManagerView
             entities={entities}
             lang={lang}
-            appEnv={isAdminAuthenticated ? appEnv : 'prod'}
+            appEnv={appEnv}
             onAddEntity={handleAddEntity}
             onUpdateEntity={handleUpdateEntity}
             onDeleteEntity={handleDeleteEntity}
           />
         )}
 
-        {isAdminAuthenticated && activeTab === 'provider' && (
+        {isSuperAdmin && activeTab === 'provider' && (
           <ProviderView
             lang={lang}
             onAddEntity={(newEnt) => {
@@ -1175,7 +1202,7 @@ export function App() {
           />
         )}
 
-        {isAdminAuthenticated && activeTab === 'admin' && (
+        {isSuperAdmin && activeTab === 'admin' && (
           <AdminView
             entities={entities}
             businesses={businesses}
