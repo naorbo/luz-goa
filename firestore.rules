@@ -31,6 +31,15 @@ service cloud.firestore {
       return isSuperAdmin();
     }
 
+    function isBusinessOwner(env, bizId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && bizId is string
+        && bizId.size() > 0
+        && exists(/databases/$(database)/documents/envs/$(env)/businesses/$(bizId))
+        && get(/databases/$(database)/documents/envs/$(env)/businesses/$(bizId)).data.get('ownerEmail', '').lower() == request.auth.token.email.lower();
+    }
+
     function isValidEnv(env) {
       return env == 'prod' || env == 'test';
     }
@@ -92,6 +101,7 @@ service cloud.firestore {
       allow update: if isValidEnv(env) && (
         isAdmin() ||
         (isYouthCenterAdmin() && resource.data.get('isYouthCenter', false) == true) ||
+        (resource.data.get('businessId', '') != '' && isBusinessOwner(env, resource.data.get('businessId', ''))) ||
         // Customers booking a slot/range can only increment rsvpCount by 1..10 and update bookedSlots/bookedRanges
         (request.resource.data.id == resource.data.id
          && request.resource.data.type == resource.data.type
@@ -113,7 +123,11 @@ service cloud.firestore {
          && request.resource.data.volunteers is list
          && request.resource.data.volunteers.size() <= 20)
       );
-      allow delete: if isValidEnv(env) && (isAdmin() || (isYouthCenterAdmin() && resource.data.get('isYouthCenter', false) == true));
+      allow delete: if isValidEnv(env) && (
+        isAdmin() ||
+        (isYouthCenterAdmin() && resource.data.get('isYouthCenter', false) == true) ||
+        (resource.data.get('businessId', '') != '' && isBusinessOwner(env, resource.data.get('businessId', '')))
+      );
     }
 
     // 2. Community Businesses Directory
@@ -133,10 +147,12 @@ service cloud.firestore {
         && request.resource.data.keys().size() <= 45;
       allow update: if isValidEnv(env) && (
         isAdmin() ||
-        // Customers booking a business slot cannot modify phone, owner, or verified badge
+        isBusinessOwner(env, businessId) ||
+        // Customers booking a business slot cannot modify phone, owner, ownerEmail, or verified badge
         (request.resource.data.id == resource.data.id
          && request.resource.data.phone == resource.data.phone
          && request.resource.data.ownerNameHe == resource.data.ownerNameHe
+         && request.resource.data.get('ownerEmail', '') == resource.data.get('ownerEmail', '')
          && request.resource.data.verifiedCommunityMember == resource.data.verifiedCommunityMember)
       );
       allow delete: if isValidEnv(env) && isAdmin();

@@ -73,6 +73,7 @@ import { enforceRateLimit } from '../utils/securityGuard';
 interface AdminViewProps {
   entities: LuzEntity[];
   businesses: CommunityBusiness[];
+  onUpdateBusiness?: (biz: CommunityBusiness) => void;
   bookings: BookingRecord[];
   families: YouthCenterFamily[];
   referrals: LeadReferralEvent[];
@@ -205,6 +206,7 @@ alter table public.luz_referrals enable row level security;`;
 export const AdminView: React.FC<AdminViewProps> = ({
   entities,
   businesses,
+  onUpdateBusiness,
   bookings,
   families,
   referrals,
@@ -226,10 +228,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [showSqlModal, setShowSqlModal] = useState(false);
 
   // Click Analytics & Provider Exposure State
-  const [analyticsSubTab, setAnalyticsSubTab] = useState<'providers' | 'events' | 'stream'>('providers');
+  const [analyticsSubTab, setAnalyticsSubTab] = useState<'providers' | 'events' | 'stream' | 'host_activity'>('providers');
   const [providerSearch, setProviderSearch] = useState('');
   const [eventSearch, setEventSearch] = useState('');
   const [copiedReportId, setCopiedReportId] = useState<string | null>(null);
+  const [ownerEmailDrafts, setOwnerEmailDrafts] = useState<Record<string, string>>({});
+  const [savedOwnerBizId, setSavedOwnerBizId] = useState<string | null>(null);
+
+  const providerActivityEvents = useMemo(() => {
+    return analytics.filter((e) => String(e.eventType || '').startsWith('provider_'));
+  }, [analytics]);
 
   const providerStats = useMemo(() => {
     return aggregateProviderExposure(analytics, businesses);
@@ -1462,6 +1470,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 ? `זרם קליקים אחרונים (${analytics.length})`
                 : `Live Activity Feed (${analytics.length})`}
             </button>
+            <button
+              type="button"
+              onClick={() => setAnalyticsSubTab('host_activity')}
+              className={`px-3.5 py-1.5 rounded-lg font-bold transition-colors ${
+                analyticsSubTab === 'host_activity'
+                  ? 'bg-canopy-900 text-sand-50 shadow-sm'
+                  : 'text-canopy-700 hover:text-canopy-900'
+              }`}
+            >
+              {isHe
+                ? `פעילות ספקים ושיוך מיילים (${providerActivityEvents.length})`
+                : `Host Activity & Owner Emails (${providerActivityEvents.length})`}
+            </button>
           </div>
         </div>
 
@@ -1759,6 +1780,195 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* SUBTAB 4: HOST & PROVIDER ACTIVITY + OWNER EMAIL ASSIGNMENT */}
+        {analyticsSubTab === 'host_activity' && (
+          <div className="space-y-6">
+            {/* Provider Activity KPI Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div className="text-[11px] font-semibold text-emerald-700">
+                  {isHe ? 'התחברויות ספקים' : 'Host Logins'}
+                </div>
+                <div className="text-2xl font-bold text-emerald-950 tabular-nums mt-0.5">
+                  {providerActivityEvents.filter((e) => e.eventType === 'provider_login_success').length}
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200">
+                <div className="text-[11px] font-semibold text-red-700">
+                  {isHe ? 'ניסיונות כניסה שנכשלו' : 'Failed Logins'}
+                </div>
+                <div className="text-2xl font-bold text-red-950 tabular-nums mt-0.5">
+                  {providerActivityEvents.filter((e) => e.eventType === 'provider_login_failed').length}
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+                <div className="text-[11px] font-semibold text-amber-800">
+                  {isHe ? 'יצירה / עריכת אירועים' : 'Event Creates & Edits'}
+                </div>
+                <div className="text-2xl font-bold text-amber-950 tabular-nums mt-0.5">
+                  {
+                    providerActivityEvents.filter(
+                      (e) =>
+                        e.eventType === 'provider_event_create' ||
+                        e.eventType === 'provider_event_edit' ||
+                        e.eventType === 'provider_event_delete'
+                    ).length
+                  }
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200">
+                <div className="text-[11px] font-semibold text-sky-800">
+                  {isHe ? 'עדכוני זמינות ושיוך מייל' : 'Availability & Owner Updates'}
+                </div>
+                <div className="text-2xl font-bold text-sky-950 tabular-nums mt-0.5">
+                  {
+                    providerActivityEvents.filter(
+                      (e) =>
+                        e.eventType === 'provider_availability_update' ||
+                        e.eventType === 'provider_owner_email_assigned'
+                    ).length
+                  }
+                </div>
+              </div>
+            </div>
+
+            {/* Business Owner Google Email Assignment */}
+            {onUpdateBusiness && (
+              <div className="space-y-2.5">
+                <h4 className="font-bold text-sm text-canopy-900">
+                  {isHe
+                    ? 'שיוך מייל Google לכל עסק (רק בעל המייל המשויך יוכל לערוך את העסק ואירועיו)'
+                    : 'Assign Authorized Google Owner Email per Business'}
+                </h4>
+                <div className="divide-y divide-sand-200 border border-sand-200 rounded-xl bg-white">
+                  {businesses.map((biz) => {
+                    const draftVal =
+                      ownerEmailDrafts[biz.id] !== undefined
+                        ? ownerEmailDrafts[biz.id]
+                        : biz.ownerEmail || '';
+                    return (
+                      <div
+                        key={biz.id}
+                        className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-canopy-900 truncate">
+                            {isHe ? biz.businessNameHe : biz.businessNameEn}
+                          </div>
+                          <div className="text-[11px] text-canopy-600">
+                            {biz.ownerNameEn} · {biz.area} ·{' '}
+                            <span className="font-mono text-canopy-500">{biz.id}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <input
+                            type="email"
+                            value={draftVal}
+                            onChange={(e) =>
+                              setOwnerEmailDrafts((prev) => ({ ...prev, [biz.id]: e.target.value }))
+                            }
+                            placeholder="owner@gmail.com"
+                            className="px-3 py-1.5 rounded-lg border border-sand-300 bg-sand-50 text-xs font-mono w-56 focus:outline-none focus:border-accent"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onUpdateBusiness({
+                                ...biz,
+                                ownerEmail: draftVal.trim().toLowerCase() || undefined,
+                              });
+                              setSavedOwnerBizId(biz.id);
+                              setTimeout(() => setSavedOwnerBizId(null), 2500);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-canopy-900 text-sand-50 text-xs font-bold hover:bg-canopy-800 transition-colors"
+                          >
+                            {savedOwnerBizId === biz.id
+                              ? isHe
+                                ? 'נשמר ✓'
+                                : 'Saved ✓'
+                              : isHe
+                              ? 'שמירה'
+                              : 'Save'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Host & Provider Activity Stream */}
+            <div className="space-y-2.5">
+              <h4 className="font-bold text-sm text-canopy-900">
+                {isHe ? 'יומן פעילות ספקים ומארחים' : 'Host & Provider Activity Log'}
+              </h4>
+              {providerActivityEvents.length === 0 ? (
+                <div className="p-6 text-center text-xs text-canopy-500 border border-dashed border-sand-300 rounded-xl">
+                  {isHe
+                    ? 'עדיין לא נרשמו פעולות של ספקים בסביבה זו.'
+                    : 'No provider login or editing events recorded yet.'}
+                </div>
+              ) : (
+                <div className="divide-y divide-sand-200 border border-sand-200 rounded-xl max-h-96 overflow-y-auto bg-white">
+                  {providerActivityEvents.slice(0, 40).map((ev) => (
+                    <div key={ev.id} className="p-3 flex items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                            ev.eventType === 'provider_login_success'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : ev.eventType === 'provider_login_failed'
+                              ? 'bg-red-100 text-red-800'
+                              : ev.eventType.includes('delete')
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {ev.eventType}
+                        </span>
+                        <div className="truncate">
+                          <span className="font-bold text-canopy-900">
+                            {isHe
+                              ? ev.targetTitleHe || ev.targetTitleEn || ev.targetId
+                              : ev.targetTitleEn || ev.targetTitleHe || ev.targetId}
+                          </span>
+                          {(ev.metadata?.ownerEmail ||
+                            ev.metadata?.actorEmail ||
+                            ev.metadata?.attemptedEmail) && (
+                            <span className="text-canopy-600 text-[11px] font-mono">
+                              {' '}
+                              ·{' '}
+                              {ev.metadata?.ownerEmail ||
+                                ev.metadata?.actorEmail ||
+                                ev.metadata?.attemptedEmail}
+                            </span>
+                          )}
+                          {ev.metadata?.authMethod && (
+                            <span className="text-canopy-500 text-[10px]">
+                              {' '}
+                              ({ev.metadata.authMethod})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-end text-[11px] text-canopy-500 tabular-nums shrink-0">
+                        {new Date(ev.timestamp).toLocaleString(isHe ? 'he-IL' : 'en-GB', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

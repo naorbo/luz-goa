@@ -53,6 +53,7 @@ import {
   autoDiscoverFirebaseHostingConfig,
   subscribeToAdminAuth,
   signInAsLuzAdmin,
+  signInBusinessOwnerWithGoogle,
   signOutLuzAdmin,
   AUTHORIZED_ADMIN_EMAIL,
   isSuperAdminEmail,
@@ -67,9 +68,6 @@ import {
   verifyBusinessHostPasscode,
   getAuthorizedBusinessId,
   setAuthorizedBusinessId,
-  verifyProviderPasscode,
-  isProviderSessionUnlocked,
-  setProviderSessionUnlocked,
 } from './utils/providerAuth';
 import {
   subscribeToEnvironmentFirestore,
@@ -583,11 +581,88 @@ export function App() {
       setPendingAuthBusinessId(null);
       setProviderPasscodeError('');
       setProviderPasscodeInput('');
+      handleTrackClick({
+        eventType: 'provider_login_success',
+        targetType: 'business',
+        targetId: targetBiz.id,
+        targetTitleHe: targetBiz.businessNameHe,
+        targetTitleEn: targetBiz.businessNameEn,
+        providerName: targetBiz.ownerNameEn,
+        area: targetBiz.area,
+        metadata: { authMethod: 'passcode' },
+      });
     } else {
+      handleTrackClick({
+        eventType: 'provider_login_failed',
+        targetType: 'business',
+        targetId: targetBiz?.id || selectedBizId || 'unknown',
+        targetTitleHe: targetBiz?.businessNameHe || '',
+        targetTitleEn: targetBiz?.businessNameEn || '',
+        metadata: { authMethod: 'passcode', reason: 'invalid_code' },
+      });
       setProviderPasscodeError(
         isHe
-          ? 'קוד שגוי עבור עסק זה. הזינו את 4 הספרות האחרונות של טלפון העסק או את קוד העסק הייעודי.'
-          : 'Invalid host code for this business. Enter the last 4 digits of the business phone or your assigned business host code.'
+          ? 'קוד שגוי עבור עסק זה. הזינו את קוד העסק הייעודי או התחברו עם חשבון ה-Google המשויך.'
+          : 'Invalid host code for this business. Enter your business host code or sign in with your linked Google account.'
+      );
+    }
+  };
+
+  const handleBusinessOwnerGoogleSignIn = async (explicitBizId?: string) => {
+    setProviderPasscodeError('');
+    const res = await signInBusinessOwnerWithGoogle();
+    if (!res.ok || !res.email) {
+      setProviderPasscodeError((isHe ? res.errorHe : res.errorEn) || 'Google sign-in failed');
+      return;
+    }
+
+    const email = res.email.trim().toLowerCase();
+    setAdminEmail(email);
+
+    const targetBizId = explicitBizId || pendingAuthBusinessId;
+    const matchedBiz = targetBizId
+      ? businesses.find((b) => b.id === targetBizId)
+      : businesses.find((b) => (b.ownerEmail || '').trim().toLowerCase() === email);
+
+    if (isSuperAdminEmail(email)) {
+      setPendingAuthBusinessId(null);
+      handleTrackClick({
+        eventType: 'provider_login_success',
+        targetType: 'general',
+        targetId: matchedBiz?.id || 'super_admin',
+        metadata: { authMethod: 'google_super_admin', ownerEmail: email },
+      });
+      return;
+    }
+
+    if (matchedBiz && (matchedBiz.ownerEmail || '').trim().toLowerCase() === email) {
+      setAuthorizedBusinessId(matchedBiz.id);
+      setAuthorizedBusinessIdState(matchedBiz.id);
+      setPendingAuthBusinessId(null);
+      setProviderPasscodeError('');
+      handleTrackClick({
+        eventType: 'provider_login_success',
+        targetType: 'business',
+        targetId: matchedBiz.id,
+        targetTitleHe: matchedBiz.businessNameHe,
+        targetTitleEn: matchedBiz.businessNameEn,
+        providerName: matchedBiz.ownerNameEn,
+        area: matchedBiz.area,
+        metadata: { authMethod: 'google', ownerEmail: email },
+      });
+    } else {
+      handleTrackClick({
+        eventType: 'provider_login_failed',
+        targetType: 'business',
+        targetId: matchedBiz?.id || targetBizId || 'unlinked',
+        targetTitleHe: matchedBiz?.businessNameHe || '',
+        targetTitleEn: matchedBiz?.businessNameEn || '',
+        metadata: { authMethod: 'google', attemptedEmail: email, reason: 'email_not_linked' },
+      });
+      setProviderPasscodeError(
+        isHe
+          ? `החשבון ${email} אינו משויך כבעלים לעסק זה. פנו לצוות Wado / LUZ לשיוך המייל.`
+          : `Google account ${email} is not linked as the owner of this business. Contact Wado / LUZ ops to link your email.`
       );
     }
   };
@@ -714,6 +789,20 @@ export function App() {
       entities: [sanitizedEntity, ...prev.entities],
     }));
     void saveDocumentToFirestore(appEnv, 'entities', sanitizedEntity);
+
+    handleTrackClick({
+      eventType: 'provider_event_create',
+      targetType: 'event',
+      targetId: sanitizedEntity.id,
+      targetTitleHe: sanitizedEntity.titleHe,
+      targetTitleEn: sanitizedEntity.titleEn,
+      providerName: sanitizedEntity.hostName,
+      area: sanitizedEntity.area,
+      metadata: {
+        businessId: sanitizedEntity.businessId || '',
+        actorEmail: adminEmail || '',
+      },
+    });
   };
 
   const handleUpdateEntity = (updatedEntity: LuzEntity) => {
@@ -739,14 +828,42 @@ export function App() {
       };
     });
     void saveDocumentToFirestore(appEnv, 'entities', sanitized);
+
+    handleTrackClick({
+      eventType: 'provider_event_edit',
+      targetType: 'event',
+      targetId: sanitized.id,
+      targetTitleHe: sanitized.titleHe,
+      targetTitleEn: sanitized.titleEn,
+      providerName: sanitized.hostName,
+      area: sanitized.area,
+      metadata: {
+        businessId: sanitized.businessId || '',
+        actorEmail: adminEmail || '',
+      },
+    });
   };
 
   const handleDeleteEntity = (entityId: string) => {
+    const existing = entities.find((e) => e.id === entityId);
     setStore((prev) => ({
       ...prev,
       entities: prev.entities.filter((e) => e.id !== entityId),
     }));
     void deleteDocumentFromFirestore(appEnv, 'entities', entityId);
+
+    handleTrackClick({
+      eventType: 'provider_event_delete',
+      targetType: 'event',
+      targetId: entityId,
+      targetTitleHe: existing?.titleHe || entityId,
+      targetTitleEn: existing?.titleEn || entityId,
+      providerName: existing?.hostName || '',
+      metadata: {
+        businessId: existing?.businessId || '',
+        actorEmail: adminEmail || '',
+      },
+    });
   };
 
   const handleAddBusiness = (newBiz: CommunityBusiness) => {
@@ -845,10 +962,12 @@ export function App() {
   };
 
   const handleUpdateBusiness = (updatedBiz: CommunityBusiness) => {
+    const prevBiz = businesses.find((b) => b.id === updatedBiz.id);
     const sanitizedBiz: CommunityBusiness = {
       ...updatedBiz,
       businessNameHe: sanitizeInputText(updatedBiz.businessNameHe, 150),
       ownerNameHe: sanitizeInputText(updatedBiz.ownerNameHe, 100),
+      ownerEmail: updatedBiz.ownerEmail ? updatedBiz.ownerEmail.trim().toLowerCase() : undefined,
       bioHe: sanitizeInputText(updatedBiz.bioHe, 2000),
     };
     setStore((prev) => ({
@@ -858,6 +977,21 @@ export function App() {
       ),
     }));
     void saveDocumentToFirestore(appEnv, 'businesses', sanitizedBiz);
+
+    const ownerEmailChanged = (prevBiz?.ownerEmail || '') !== (sanitizedBiz.ownerEmail || '');
+    handleTrackClick({
+      eventType: ownerEmailChanged ? 'provider_owner_email_assigned' : 'provider_availability_update',
+      targetType: 'business',
+      targetId: sanitizedBiz.id,
+      targetTitleHe: sanitizedBiz.businessNameHe,
+      targetTitleEn: sanitizedBiz.businessNameEn,
+      providerName: sanitizedBiz.ownerNameEn,
+      area: sanitizedBiz.area,
+      metadata: {
+        ownerEmail: sanitizedBiz.ownerEmail || '',
+        actorEmail: adminEmail || '',
+      },
+    });
   };
 
   const handleUpdateNotificationConfig = (next: NotificationChannelsConfig) => {
@@ -1419,9 +1553,28 @@ export function App() {
                   </select>
                 </div>
 
+                <button
+                  type="button"
+                  onClick={() => void handleBusinessOwnerGoogleSignIn(pendingAuthBusinessId || businesses[0]?.id)}
+                  className="w-full py-3 px-4 rounded-xl bg-white border border-rule text-ink font-bold text-sm flex items-center justify-center gap-2 hover:bg-paper-2 transition-colors shadow-sm"
+                >
+                  <Globe className="w-4 h-4 text-accent" />
+                  <span>
+                    {isHe ? 'התחברות מהירה עם Google (בעל העסק)' : 'Sign in with Google (Business Owner)'}
+                  </span>
+                </button>
+
+                <div className="relative flex items-center py-1">
+                  <div className="flex-grow border-t border-rule" />
+                  <span className="px-2 text-[11px] uppercase text-muted font-semibold">
+                    {isHe ? 'או באמצעות קוד עסק' : 'or with business code'}
+                  </span>
+                  <div className="flex-grow border-t border-rule" />
+                </div>
+
                 <div className="space-y-1 text-start">
                   <label className="block text-xs font-semibold text-muted">
-                    {isHe ? 'קוד גישה לעסק (4 ספרות אחרונות / קוד אישי)' : 'Business Host Code'}
+                    {isHe ? 'קוד גישה לעסק' : 'Business Host Code'}
                   </label>
                   <input
                     type="password"
@@ -1433,7 +1586,6 @@ export function App() {
                     }}
                     placeholder={isHe ? 'הזינו קוד אימות לעסק...' : 'Enter business code...'}
                     className="w-full px-4 py-3 text-center rounded-xl bg-paper border border-rule font-mono font-bold text-lg text-ink focus:outline-none focus:border-accent tracking-wider shadow-inner"
-                    autoFocus
                   />
                 </div>
 
@@ -1499,6 +1651,7 @@ export function App() {
           <AdminView
             entities={entities}
             businesses={businesses}
+            onUpdateBusiness={handleUpdateBusiness}
             bookings={bookings}
             families={families}
             referrals={referrals}

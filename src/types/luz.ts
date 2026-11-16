@@ -77,6 +77,7 @@ export interface CommunityBusiness {
   businessNameEn: string;
   ownerNameHe: string;
   ownerNameEn: string;
+  ownerEmail?: string;
   bioHe: string;
   bioEn: string;
   area: GoaArea;

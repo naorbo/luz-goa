@@ -16,6 +16,10 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | שיוך בעלי עסקים עם Google Sign-In (`ownerEmail` + `firestore.rules`) ודשבורד אנליטיקת ספקים (`firebase.ts`, `firestore.rules`, `clickAnalytics.ts`, `AdminView.tsx`, `App.tsx`):**
+  - הוספת `ownerEmail` ל-`CommunityBusiness` + כפתור `Sign in with Google (Business Owner)` בשער המארח, המאמת את מייל בעל העסק מול `business.ownerEmail` ונועל גישה לאירועי אותו עסק בלבד.
+  - אכיפה בצד השרת ב-`firestore.rules` באמצעות פונקציית `isBusinessOwner(env, bizId)` לעדכון/מחיקת אירועים של העסק ולעדכון העסק עצמו.
+  - הוספת אירועי אנליטיקה ייעודיים (`provider_login_success`, `provider_login_failed`, `provider_event_create`, `provider_event_edit`, `provider_event_delete`, `provider_availability_update`, `provider_owner_email_assigned`) וטאב **`פעילות ספקים ושיוך מיילים`** בתוך `AdminView` הכולל שיוך `ownerEmail` מהיר לכל עסק ויומן פעילות חי.
 - [x] **2026-11-16 | עדכון הלו"ז השבועי של בית בינ"ה בגואה לשבוע 15.11–21.11 (`beitBinaEvents.ts`, `BeitBinaView.tsx`, `App.tsx`, `seoAndSchema.ts`, `beit-bina-weekly-nov15-21.jpg`):**
   - הוטמע הפוסטר השבועי החדש (`public/images/events/beit-bina-weekly-nov15-21.jpg`) ועודכנו כל 8 אירועי השבוע (15.11–21.11): שני (פייס יוגה וויסות מערכת העצבים עם מעיין גבסו רג׳ואן + ריברסינג עם חיים מוגבל ל-12 משתתפים), שלישי (קליסטניקס עם אוריאל וירין + משחקי קופסה בגג), רביעי (כתיבת סיפור חיים עם חיים), חמישי (קליסטניקס עם אוריאל וירין + הרצאה בנושא טיפשות עם דורון שדה), ושישי (קבלת שבת ישראלית חילונית וסעודה מפנקת עם קישור ישיר לתשלום `https://bit.ly/47elZLv`).
   - סינון אוטומטי של אירועי השבוע הקודם (`LEGACY_BEIT_BINA_EVENT_IDS`) מ-`localStorage` ו-Firestore, עדכון הודעת ההפצה לוואטסאפ, בנייה ופריסה ל-Firebase Hosting (`https://my-luz-dc028.web.app/?tab=beit_bina`).

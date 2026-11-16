@@ -329,3 +329,60 @@ export async function signOutLuzAdmin(): Promise<void> {
     // Ignore sign-out error
   }
 }
+
+export async function signInBusinessOwnerWithGoogle(): Promise<{
+  ok: boolean;
+  email?: string;
+  errorHe?: string;
+  errorEn?: string;
+}> {
+  let ctx = getLuzFirestore();
+  if (!ctx) {
+    await autoDiscoverFirebaseHostingConfig();
+    ctx = getLuzFirestore();
+  }
+  if (!ctx) {
+    return {
+      ok: false,
+      errorHe: 'מערכת ההתחברות לא מאותחלת.',
+      errorEn: 'Firebase Auth is not initialized.',
+    };
+  }
+
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const result = await signInWithPopup(ctx.auth, provider);
+    const email = result.user?.email?.trim().toLowerCase() || '';
+    if (!email) {
+      return {
+        ok: false,
+        errorHe: 'לא התקבלה כתובת מייל מחשבון Google.',
+        errorEn: 'No email returned from Google account.',
+      };
+    }
+    return { ok: true, email };
+  } catch (err: any) {
+    const code = err?.code || '';
+    const rawMsg = err?.message || '';
+    if (code === 'auth/popup-closed-by-user') {
+      return {
+        ok: false,
+        errorHe: 'חלון ההתחברות נסגר לפני השלמת הכניסה.',
+        errorEn: 'Sign-in popup was closed before completing login.',
+      };
+    }
+    if (code === 'auth/popup-blocked') {
+      return {
+        ok: false,
+        errorHe: 'הדפדפן חסם את חלון ההתחברות של Google. יש לאשר חלונות קופצים.',
+        errorEn: 'Browser blocked the Google sign-in popup. Please allow popups.',
+      };
+    }
+    return {
+      ok: false,
+      errorHe: rawMsg || 'שגיאה בהתחברות עם Google.',
+      errorEn: rawMsg || 'Google sign-in failed.',
+    };
+  }
+}

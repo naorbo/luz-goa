@@ -41,6 +41,14 @@ export type AnalyticsEventType =
   | 'youth_center_click'
   | 'beit_bina_click'
   | 'tab_switch'
+  // Provider & Host portal activity
+  | 'provider_login_success'
+  | 'provider_login_failed'
+  | 'provider_event_create'
+  | 'provider_event_edit'
+  | 'provider_event_delete'
+  | 'provider_availability_update'
+  | 'provider_owner_email_assigned'
   | string;
 
 export interface ClickAnalyticsEvent {
