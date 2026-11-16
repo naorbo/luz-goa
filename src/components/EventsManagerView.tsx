@@ -42,6 +42,9 @@ interface EventsManagerViewProps {
   onAddEntity: (newEntity: LuzEntity) => void;
   onUpdateEntity: (updatedEntity: LuzEntity) => void;
   onDeleteEntity: (entityId: string) => void;
+  initialEditingEntityId?: string | null;
+  initialNewEntityPreset?: Partial<LuzEntity> | null;
+  onClearInitialState?: () => void;
 }
 
 const GOA_AREAS: GoaArea[] = ['Colomb', 'Palolem', 'Patnem', 'Agonda', 'Galgibaga'];
@@ -89,6 +92,9 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
   onAddEntity,
   onUpdateEntity,
   onDeleteEntity,
+  initialEditingEntityId,
+  initialNewEntityPreset,
+  onClearInitialState,
 }) => {
   const isHe = lang === 'he';
 
@@ -102,6 +108,7 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
   // Modal State
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingEntityId, setEditingEntityId] = useState<string | null>(null);
+  const [formBusinessId, setFormBusinessId] = useState<string | undefined>(undefined);
   const [deleteConfirmEntity, setDeleteConfirmEntity] = useState<LuzEntity | null>(null);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string>('');
 
@@ -184,51 +191,60 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
     });
   }, [entities, filterCategory, filterArea, searchQuery]);
 
-  // Open Editor for Creating New Event
-  const handleOpenCreateModal = (presetYouth = false) => {
+  // Open Editor for Creating New Event (supports boolean for youth center or preset object)
+  const handleOpenCreateModal = (preset?: Partial<LuzEntity> | boolean) => {
+    const isYouth = typeof preset === 'boolean' ? preset : Boolean(preset?.isYouthCenter);
+    const p = typeof preset === 'object' && preset ? preset : {};
     setEditingEntityId(null);
-    setFormTitleHe('');
-    setFormTitleEn('');
-    setFormDescHe('');
-    setFormDescEn('');
-    setFormIsYouthCenter(presetYouth);
-    setFormType(presetYouth ? 'workshop' : 'event');
-    setFormDate('');
-    setFormDayOfWeek(1);
-    setFormStartTime('16:30');
-    setFormEndTime('19:00');
-    setFormArea(presetYouth ? 'Colomb' : 'Palolem');
-    setFormLocationHe(presetYouth ? 'מרכז הנוער קולום (ליד שייליש)' : 'קולום / פאלולים');
-    setFormLocationEn(presetYouth ? 'Colomb Youth Center (near Shailish)' : 'Colomb / Palolem');
-    setFormMapUrl('');
-    setFormWhatsappUrl('');
-    setFormHostName(presetYouth ? 'צוות מרכז הנוער גואה' : 'צוות LUZ Goa');
-    setFormHostPhone('+972-52-478-0033');
-    setFormPriceAmount(0);
-    setFormPriceCurrency('FREE');
-    setFormAudience(presetYouth ? 'youth_11_15' : 'all');
+    setFormBusinessId(p.businessId);
+    setFormTitleHe(p.titleHe || p.titleEn || '');
+    setFormTitleEn(p.titleEn || p.titleHe || '');
+    setFormDescHe(p.descriptionHe || p.descriptionEn || '');
+    setFormDescEn(p.descriptionEn || p.descriptionHe || '');
+    setFormIsYouthCenter(isYouth);
+    setFormType(p.type || (isYouth ? 'workshop' : 'event'));
+    setFormDate(p.date || '');
+    setFormDayOfWeek(typeof p.dayOfWeek === 'number' ? p.dayOfWeek : 1);
+    setFormStartTime(p.startTime || '16:30');
+    setFormEndTime(p.endTime || '19:00');
+    setFormArea(p.area || (isYouth ? 'Colomb' : 'Palolem'));
+    setFormLocationHe(p.locationDetailsHe || (isYouth ? 'מרכז הנוער קולום (ליד שייליש)' : 'קולום / פאלולים'));
+    setFormLocationEn(p.locationDetailsEn || (isYouth ? 'Colomb Youth Center (near Shailish)' : 'Colomb / Palolem'));
+    setFormMapUrl(p.mapUrl || '');
+    setFormWhatsappUrl(p.whatsappGroupUrl || '');
+    setFormHostName(p.hostName || (isYouth ? 'צוות מרכז הנוער גואה' : 'צוות LUZ Goa'));
+    setFormHostPhone(p.hostPhone || '+972-52-478-0033');
+    setFormPriceAmount(p.priceAmount ?? 0);
+    setFormPriceCurrency(p.priceCurrency || 'FREE');
+    setFormAudience(p.audience || (isYouth ? 'youth_11_15' : 'all'));
     setFormImageUrl(
-      presetYouth
-        ? 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&q=80&w=1000'
-        : 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1000'
+      p.imageUrl ||
+        (isYouth
+          ? 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&q=80&w=1000'
+          : 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1000')
     );
-    setFormTags(presetYouth ? ['נוער', 'מרכז הנוער'] : ['אירוע קהילתי']);
-    setFormCustomFields([]);
-    setFormAvailableDays([0, 1, 2, 3, 4, 5]);
-    setFormLegacySlots([]);
-    setFormAvailability({
-      enabled: false,
-      slotDurationMinutes: 45,
-      bufferMinutes: 10,
-      bookingHorizonDays: 14,
-      defaultWindows: [{ start: '10:00', end: '14:00' }],
-    });
+    setFormTags(p.tags && p.tags.length > 0 ? p.tags : isYouth ? ['נוער', 'מרכז הנוער'] : ['אירוע קהילתי']);
+    setFormCustomFields(p.customFields ? [...p.customFields] : []);
+    setFormAvailableDays(p.availableDays || [0, 1, 2, 3, 4, 5]);
+    setFormLegacySlots(p.timeSlots || []);
+    setFormAvailability(
+      p.availability
+        ? resolveAvailabilityConfig(p as any)
+        : {
+            enabled: false,
+            slotDurationMinutes: 45,
+            bufferMinutes: 10,
+            bookingHorizonDays: 14,
+            defaultWindows: [{ start: '10:00', end: '14:00' }],
+          }
+    );
     setIsEditorOpen(true);
   };
 
   // Open Editor for Modifying Existing Event
   const handleOpenEditModal = (item: LuzEntity) => {
     setEditingEntityId(item.id);
+    setFormBusinessId(item.businessId);
     setFormTitleHe(item.titleHe || '');
     setFormTitleEn(item.titleEn || '');
     setFormDescHe(item.descriptionHe || '');
@@ -259,6 +275,20 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
     setFormAvailability(resolveAvailabilityConfig(item));
     setIsEditorOpen(true);
   };
+
+  // Auto-open editor if passed initial editing entity or new entity preset
+  React.useEffect(() => {
+    if (initialEditingEntityId) {
+      const match = entities.find((e) => e.id === initialEditingEntityId);
+      if (match) {
+        handleOpenEditModal(match);
+      }
+      onClearInitialState?.();
+    } else if (initialNewEntityPreset) {
+      handleOpenCreateModal(initialNewEntityPreset);
+      onClearInitialState?.();
+    }
+  }, [initialEditingEntityId, initialNewEntityPreset, entities]);
 
   // Duplicate Event
   const handleDuplicateEvent = (item: LuzEntity) => {
@@ -304,8 +334,10 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
   // Save Event (Add or Update)
   const handleSaveForm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formTitleHe.trim()) {
-      alert(isHe ? 'נא להזין כותרת לאירוע בעברית' : 'Please provide a title');
+    const resolvedTitleHe = formTitleHe.trim() || formTitleEn.trim();
+    const resolvedTitleEn = formTitleEn.trim() || formTitleHe.trim();
+    if (!resolvedTitleHe) {
+      alert(isHe ? 'נא להזין כותרת לאירוע' : 'Please provide an event title');
       return;
     }
 
@@ -337,13 +369,14 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
     const entityPayload: LuzEntity = {
       ...(existingEntity || {}),
       id: editingEntityId || `evt-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      businessId: formBusinessId || existingEntity?.businessId,
       type: formType,
-      titleHe: formTitleHe.trim(),
-      titleEn: formTitleEn.trim() || formTitleHe.trim(),
-      descriptionHe: formDescHe.trim(),
+      titleHe: resolvedTitleHe,
+      titleEn: resolvedTitleEn,
+      descriptionHe: formDescHe.trim() || formDescEn.trim(),
       descriptionEn: formDescEn.trim() || formDescHe.trim(),
       area: formArea,
-      locationDetailsHe: formLocationHe.trim(),
+      locationDetailsHe: formLocationHe.trim() || formLocationEn.trim(),
       locationDetailsEn: formLocationEn.trim() || formLocationHe.trim(),
       mapUrl: formMapUrl.trim() || undefined,
       whatsappGroupUrl: formWhatsappUrl.trim() || undefined,

@@ -77,6 +77,8 @@ interface BusinessesViewProps {
     event: Omit<ClickAnalyticsEvent, 'id' | 'sessionId' | 'timestamp' | 'environment'>
   ) => void;
   onSelectEntity?: (entity: LuzEntity) => void;
+  onEditEvent?: (entity: LuzEntity) => void;
+  onAddEventForBusiness?: (business: CommunityBusiness) => void;
 }
 
 export const BUSINESS_CATEGORIES: Array<{
@@ -176,6 +178,8 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
   onSwitchToTest,
   onTrackClick,
   onSelectEntity,
+  onEditEvent,
+  onAddEventForBusiness,
 }) => {
   const isHe = lang === 'he';
 
@@ -1104,6 +1108,14 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
           onSelectEvent={(evt) => {
             setProfileBusiness(null);
             onSelectEntity?.(evt);
+          }}
+          onEditEvent={(evt) => {
+            setProfileBusiness(null);
+            onEditEvent?.(evt);
+          }}
+          onAddEventForBusiness={(biz) => {
+            setProfileBusiness(null);
+            onAddEventForBusiness?.(biz);
           }}
         />
       )}

@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   ExternalLink,
   SlidersHorizontal,
+  Edit3,
+  Plus,
 } from 'lucide-react';
 import {
   AvailabilityConfig,
@@ -62,6 +64,8 @@ interface BusinessProfileModalProps {
   defaultUserPhone?: string;
   relatedEvents?: LuzEntity[];
   onSelectEvent?: (entity: LuzEntity) => void;
+  onEditEvent?: (event: LuzEntity) => void;
+  onAddEventForBusiness?: (business: CommunityBusiness) => void;
   onTrackReferral?: (
     partial: Omit<LeadReferralEvent, 'id' | 'createdAt' | 'channelsDispatched' | 'environment'>
   ) => void;
@@ -83,6 +87,8 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
   defaultUserPhone = '',
   relatedEvents = [],
   onSelectEvent,
+  onEditEvent,
+  onAddEventForBusiness,
   onTrackReferral,
   onTrackClick,
 }) => {
@@ -748,47 +754,86 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
           </div>
 
           {/* Related Events & Weekly Classes Hosted by This Business */}
-          {relatedEvents.length > 0 && (
+          {(relatedEvents.length > 0 || onAddEventForBusiness) && (
             <div className="px-5 space-y-3">
-              <h2 className="font-display text-xl font-bold text-canopy-950 flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-accent" />
-                <span>
-                  {isHe ? 'אירועים, סדנאות ומפגשים של העסק' : 'Events & Weekly Classes by This Business'}
-                </span>
-              </h2>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="font-display text-xl font-bold text-canopy-950 flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-accent" />
+                  <span>
+                    {isHe ? 'אירועים, סדנאות ומפגשים של העסק' : 'Events & Weekly Classes by This Business'}
+                  </span>
+                </h2>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                {relatedEvents.map((evt) => (
-                  <div
-                    key={evt.id}
-                    onClick={() => onSelectEvent?.(evt)}
-                    className="bg-white rounded-2xl border border-sand-200 p-4 hover:border-accent hover:shadow-md transition-all cursor-pointer flex gap-3.5 items-center"
+                {onAddEventForBusiness && (
+                  <button
+                    type="button"
+                    onClick={() => onAddEventForBusiness(business)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent text-white text-xs font-semibold hover:bg-accent/90 transition-all shadow-sm"
                   >
-                    <img
-                      src={evt.imageUrl}
-                      alt={isHe ? evt.titleHe : evt.titleEn}
-                      className="w-16 h-16 rounded-xl object-cover shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-accent">
-                        {evt.date || (isHe ? 'מפגש קבוע בלו״ז' : 'Weekly Schedule')} · {evt.startTime}
-                        {evt.endTime ? `–${evt.endTime}` : ''}
-                      </div>
-                      <div className="font-bold text-canopy-950 text-sm truncate">
-                        {isHe ? evt.titleHe : evt.titleEn}
-                      </div>
-                      <div className="text-xs text-muted truncate">
-                        {evt.priceAmount === 0
-                          ? isHe
-                            ? 'תרומה / חינם'
-                            : 'Free / Donation'
-                          : `₹${evt.priceAmount}`}{' '}
-                        · {evt.area}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isHe ? 'הוספת אירוע / סדנה לעסק' : '+ Add Event / Class'}</span>
+                  </button>
+                )}
               </div>
+
+              {relatedEvents.length === 0 ? (
+                <div className="bg-sand-50 rounded-2xl border border-dashed border-sand-300 p-5 text-center text-xs text-muted">
+                  {isHe
+                    ? 'טרם נוספו אירועים או שיעורים שבועיים לעסק זה. לחצו למעלה כדי להוסיף!'
+                    : 'No upcoming classes or workshops listed yet. Click "+ Add Event / Class" above to add your schedule!'}
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {relatedEvents.map((evt) => (
+                    <div
+                      key={evt.id}
+                      className="bg-white rounded-2xl border border-sand-200 p-4 hover:border-accent hover:shadow-md transition-all flex gap-3.5 items-center justify-between group"
+                    >
+                      <div
+                        onClick={() => onSelectEvent?.(evt)}
+                        className="min-w-0 flex-1 flex gap-3.5 items-center cursor-pointer"
+                      >
+                        <img
+                          src={evt.imageUrl}
+                          alt={isHe ? evt.titleHe : evt.titleEn}
+                          className="w-16 h-16 rounded-xl object-cover shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-accent">
+                            {evt.date || (isHe ? 'מפגש קבוע בלו״ז' : 'Weekly Schedule')} · {evt.startTime}
+                            {evt.endTime ? `–${evt.endTime}` : ''}
+                          </div>
+                          <div className="font-bold text-canopy-950 text-sm truncate">
+                            {isHe ? evt.titleHe : evt.titleEn}
+                          </div>
+                          <div className="text-xs text-muted truncate">
+                            {evt.priceAmount === 0
+                              ? isHe
+                                ? 'תרומה / חינם'
+                                : 'Free / Donation'
+                              : `₹${evt.priceAmount}`}{' '}
+                            · {evt.area}
+                          </div>
+                        </div>
+                      </div>
+
+                      {onEditEvent && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditEvent(evt);
+                          }}
+                          title={isHe ? 'עריכת פרטי אירוע (ספק)' : 'Edit Event Details (Host)'}
+                          className="p-2 rounded-xl bg-sand-100 hover:bg-canopy-900 hover:text-sand-50 text-canopy-800 transition-colors shrink-0"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

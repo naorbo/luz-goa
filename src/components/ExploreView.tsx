@@ -909,30 +909,28 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          {isAdmin ? (
-            <button
-              type="button"
-              onClick={onGoToProvider}
-              className="hallmark-btn-primary text-sm"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>{isHe ? 'הוספת אירוע או בית (אדמין)' : 'Add Listing (Admin)'}</span>
-            </button>
-          ) : (
-            <a
-              href={`https://wa.me/972524780033?text=${encodeURIComponent(
-                isHe
-                  ? 'היי! אשמח לפרסם אירוע / סדנה בלוח הקהילה של LUZ גואה.'
-                  : 'Hi! I would like to submit an event to LUZ Goa schedule.'
-              )}`}
-              target="_blank"
-              rel="noreferrer"
-              className="hallmark-btn-primary text-sm"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>{isHe ? 'פנייה לפרסום אירוע בוואטסאפ' : 'Contact Admin to List'}</span>
-            </a>
-          )}
+          <button
+            type="button"
+            onClick={onGoToProvider}
+            className="hallmark-btn-primary text-sm flex items-center gap-1.5"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>{isHe ? 'פורטל ספקים והעלאת אירוע' : 'Host Studio / Add Event'}</span>
+          </button>
+
+          <a
+            href={`https://wa.me/972524780033?text=${encodeURIComponent(
+              isHe
+                ? 'היי! אשמח לפרסם אירוע / סדנה בלוח הקהילה של LUZ גואה.'
+                : 'Hi! I would like to submit an event to LUZ Goa schedule.'
+            )}`}
+            target="_blank"
+            rel="noreferrer"
+            className="px-4 py-2.5 rounded-full border border-paper/40 text-paper text-sm font-semibold hover:bg-paper hover:text-ink transition-colors flex items-center gap-1.5"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>{isHe ? 'תמיכה בוואטסאפ' : 'WhatsApp Support'}</span>
+          </a>
           <button
             type="button"
             onClick={onGoToBusinesses}

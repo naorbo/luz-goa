@@ -15,6 +15,7 @@ import {
   LogOut,
   ExternalLink,
   Sparkles,
+  KeyRound,
 } from 'lucide-react';
 import {
   LuzEntity,
@@ -62,6 +63,11 @@ import {
   sanitizeInputText,
   sanitizeAndValidatePhone,
 } from './utils/securityGuard';
+import {
+  verifyProviderPasscode,
+  isProviderSessionUnlocked,
+  setProviderSessionUnlocked,
+} from './utils/providerAuth';
 import {
   subscribeToEnvironmentFirestore,
   saveDocumentToFirestore,
@@ -227,8 +233,17 @@ export function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get('tab');
-      if (tab === 'youth_center' || tab === 'beit_bina' || tab === 'businesses' || tab === 'explore')
-        return tab;
+      if (
+        tab === 'youth_center' ||
+        tab === 'beit_bina' ||
+        tab === 'businesses' ||
+        tab === 'explore' ||
+        tab === 'events_admin' ||
+        tab === 'provider'
+      )
+        return tab as ActiveTab;
+      if (params.get('edit_event') || params.get('edit') || params.get('add_for_biz'))
+        return 'events_admin';
       if (params.get('biz') || params.get('business') || window.location.hash.startsWith('#biz')) return 'businesses';
       if (params.get('bina_gate') || window.location.hash === '#beit-bina' || window.location.hash === '#bina')
         return 'beit_bina';
@@ -240,6 +255,13 @@ export function App() {
   const [selectedEntity, setSelectedEntity] = useState<LuzEntity | null>(null);
   const [initialYouthEventId, setInitialYouthEventId] = useState<string | null>(null);
   const [initialBeitBinaEventId, setInitialBeitBinaEventId] = useState<string | null>(null);
+  const [initialEditEntityId, setInitialEditEntityId] = useState<string | null>(null);
+  const [initialNewEntityPreset, setInitialNewEntityPreset] = useState<Partial<LuzEntity> | null>(null);
+  const [isProviderAuthenticated, setIsProviderAuthenticated] = useState<boolean>(() =>
+    isProviderSessionUnlocked()
+  );
+  const [providerPasscodeInput, setProviderPasscodeInput] = useState<string>('');
+  const [providerPasscodeError, setProviderPasscodeError] = useState<string>('');
   const [firestoreStatus, setFirestoreStatus] = useState<
     'disconnected' | 'connecting' | 'live' | 'error'
   >('disconnected');
@@ -301,6 +323,47 @@ export function App() {
       setSelectedEntity(null);
       return;
     }
+    const tabParam = params.get('tab');
+    if (tabParam === 'events_admin' || tabParam === 'provider') {
+      setActiveTab(tabParam as ActiveTab);
+      setSelectedEntity(null);
+      return;
+    }
+    const editEventParam = params.get('edit_event') || params.get('edit');
+    if (editEventParam) {
+      setInitialEditEntityId(editEventParam);
+      setActiveTab('events_admin');
+      setSelectedEntity(null);
+      return;
+    }
+    const addForBizParam = params.get('add_for_biz');
+    if (addForBizParam) {
+      const matchedBiz = businesses.find((b) => b.id === addForBizParam);
+      if (matchedBiz) {
+        setInitialNewEntityPreset({
+          businessId: matchedBiz.id,
+          hostName: matchedBiz.businessNameEn || matchedBiz.ownerNameEn,
+          hostPhone: matchedBiz.phone,
+          area: matchedBiz.area,
+          locationDetailsHe: matchedBiz.locationDetailsHe,
+          locationDetailsEn: matchedBiz.locationDetailsEn,
+          mapUrl: matchedBiz.mapUrl,
+          whatsappGroupUrl: matchedBiz.whatsappGroupUrl,
+          imageUrl: matchedBiz.posterUrl || matchedBiz.imageUrl,
+          tags: [matchedBiz.specialtyEn || 'Community', matchedBiz.area],
+        });
+      } else {
+        setInitialNewEntityPreset({ businessId: addForBizParam });
+      }
+      setActiveTab('events_admin');
+      setSelectedEntity(null);
+      return;
+    }
+    const passcodeParam = params.get('passcode') || params.get('code');
+    if (passcodeParam && verifyProviderPasscode(passcodeParam)) {
+      setProviderSessionUnlocked(true);
+      setIsProviderAuthenticated(true);
+    }
     const eventId = params.get('event');
     if (eventId) {
       const match =
@@ -321,7 +384,7 @@ export function App() {
         }
       }
     }
-  }, [entities]);
+  }, [entities, businesses]);
 
   // Zero-Secret Auto-Discovery when hosted on Firebase Hosting (/__/firebase/init.json)
   useEffect(() => {
@@ -340,12 +403,12 @@ export function App() {
       setIsYouthCenterAdmin(authState.isYouthCenterAdmin);
       setAdminEmail(authState.email);
       if (!authState.isAdmin) {
-        setActiveTab((prev) => (['admin', 'events_admin', 'provider'].includes(prev) ? 'explore' : prev));
+        setActiveTab((prev) => (['admin'].includes(prev) ? 'explore' : prev));
         setStore((prev) => (prev.env === 'test' ? loadStoreForEnvironment('prod') : prev));
       } else if (!authState.isSuperAdmin) {
         // Matnas/Youth Center admins are strictly limited to Youth Center only
         setActiveTab((prev) =>
-          ['admin', 'events_admin', 'provider', 'ben'].includes(prev) ? 'youth_center' : prev
+          ['admin', 'ben'].includes(prev) ? 'youth_center' : prev
         );
         setStore((prev) => (prev.env === 'test' ? loadStoreForEnvironment('prod') : prev));
       }
@@ -459,12 +522,49 @@ export function App() {
     setIsSuperAdmin(false);
     setIsYouthCenterAdmin(false);
     setAdminEmail(null);
-    if (['admin', 'events_admin', 'provider'].includes(activeTab)) {
+    if (['admin'].includes(activeTab)) {
       setActiveTab('explore');
     }
     if (appEnv === 'test') {
       updateUrlForEnvironment('prod');
       setStore(loadStoreForEnvironment('prod'));
+    }
+  };
+
+  const handleEditEventFromProfile = (event: LuzEntity) => {
+    setInitialEditEntityId(event.id);
+    setActiveTab('events_admin');
+  };
+
+  const handleAddEventForBusiness = (biz: CommunityBusiness) => {
+    setInitialNewEntityPreset({
+      businessId: biz.id,
+      hostName: biz.businessNameEn || (isHe ? biz.businessNameHe : biz.businessNameEn),
+      hostPhone: biz.phone,
+      area: biz.area,
+      locationDetailsHe: biz.locationDetailsHe,
+      locationDetailsEn: biz.locationDetailsEn,
+      mapUrl: biz.mapUrl,
+      whatsappGroupUrl: biz.whatsappGroupUrl,
+      imageUrl: biz.posterUrl || biz.imageUrl,
+      tags: [biz.specialtyEn || 'Community', biz.area],
+    });
+    setActiveTab('events_admin');
+  };
+
+  const handleProviderPasscodeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (verifyProviderPasscode(providerPasscodeInput)) {
+      setProviderSessionUnlocked(true);
+      setIsProviderAuthenticated(true);
+      setProviderPasscodeError('');
+      setProviderPasscodeInput('');
+    } else {
+      setProviderPasscodeError(
+        isHe
+          ? 'קוד שגוי. קוד הגישה למארחים וספקים הוא: Luz2026'
+          : 'Invalid passcode. The host passcode is: Luz2026'
+      );
     }
   };
 
@@ -914,7 +1014,7 @@ export function App() {
       icon: Sparkles,
       badge: CORE_BEIT_BINA_EVENTS.length,
     },
-    ...(isSuperAdmin
+    ...((isSuperAdmin || isProviderAuthenticated)
       ? [
           {
             id: 'events_admin' as ActiveTab,
@@ -925,10 +1025,21 @@ export function App() {
           },
           {
             id: 'provider' as ActiveTab,
-            labelHe: 'העלאת אירוע / בית',
+            labelHe: 'העלאת אירוע / סדנה',
             labelEn: 'Provider Studio',
             icon: PlusCircle,
           },
+        ]
+      : [
+          {
+            id: 'events_admin' as ActiveTab,
+            labelHe: 'פורטל ספקים',
+            labelEn: 'Host Portal',
+            icon: KeyRound,
+          },
+        ]),
+    ...(isSuperAdmin
+      ? [
           {
             id: 'admin' as ActiveTab,
             labelHe: 'אדמין ולידים',
@@ -1131,6 +1242,8 @@ export function App() {
             onSwitchToTest={() => handleSwitchEnvironment('test')}
             onTrackClick={handleTrackClick}
             onSelectEntity={(ent) => setSelectedEntity(ent)}
+            onEditEvent={handleEditEventFromProfile}
+            onAddEventForBusiness={handleAddEventForBusiness}
           />
         )}
 
@@ -1182,7 +1295,62 @@ export function App() {
           />
         )}
 
-        {isSuperAdmin && activeTab === 'events_admin' && (
+        {/* Host Passcode Gate if on events_admin or provider without authentication */}
+        {!isSuperAdmin && !isProviderAuthenticated && (activeTab === 'events_admin' || activeTab === 'provider') && (
+          <section className="hallmark-plate p-6 sm:p-10 max-w-lg mx-auto text-center space-y-6 my-8">
+            <div className="w-16 h-16 rounded-3xl bg-accent/10 text-accent border border-accent/20 flex items-center justify-center mx-auto shadow-sm">
+              <KeyRound className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="font-display text-2xl font-bold text-ink">
+                {isHe ? 'פורטל ספקים ומארחים — LUZ Goa' : 'Host & Provider Portal — LUZ Goa'}
+              </h2>
+              <p className="text-sm text-muted max-w-sm mx-auto leading-relaxed">
+                {isHe
+                  ? 'מארגנים אירוע, מעבירים סדנה או מנהלים עסק? הזינו את קוד המארח כדי לערוך את פרטי האירועים שלכם, לעדכן זמנים או להוסיף סדנאות ולו״ז חדש:'
+                  : 'Hosting an event, teaching a class, or managing a space? Enter your host passcode to edit your event details, update schedules, or publish upcoming workshops:'}
+              </p>
+            </div>
+
+            <form onSubmit={handleProviderPasscodeSubmit} className="space-y-4 max-w-xs mx-auto">
+              <div className="space-y-1 text-start">
+                <label className="block text-xs font-semibold text-muted text-center">
+                  {isHe ? 'קוד גישה למארחים וספקים' : 'Host Passcode'}
+                </label>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={providerPasscodeInput}
+                  onChange={(e) => {
+                    setProviderPasscodeInput(e.target.value);
+                    if (providerPasscodeError) setProviderPasscodeError('');
+                  }}
+                  placeholder={isHe ? 'הזינו קוד מארח (Luz2026)...' : 'Enter host passcode (Luz2026)...'}
+                  className="w-full px-4 py-3 text-center rounded-xl bg-paper border border-rule font-mono font-bold text-lg text-ink focus:outline-none focus:border-accent tracking-wider shadow-inner"
+                  autoFocus
+                />
+              </div>
+
+              {providerPasscodeError && (
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs font-semibold flex items-center gap-2 justify-center">
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
+                  <span>{providerPasscodeError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="w-full hallmark-btn-primary py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>{isHe ? 'כניסה לעריכת אירועים' : 'Unlock Host Portal'}</span>
+              </button>
+            </form>
+          </section>
+        )}
+
+        {(isSuperAdmin || isProviderAuthenticated) && activeTab === 'events_admin' && (
           <EventsManagerView
             entities={entities}
             lang={lang}
@@ -1190,10 +1358,16 @@ export function App() {
             onAddEntity={handleAddEntity}
             onUpdateEntity={handleUpdateEntity}
             onDeleteEntity={handleDeleteEntity}
+            initialEditingEntityId={initialEditEntityId}
+            initialNewEntityPreset={initialNewEntityPreset}
+            onClearInitialState={() => {
+              setInitialEditEntityId(null);
+              setInitialNewEntityPreset(null);
+            }}
           />
         )}
 
-        {isSuperAdmin && activeTab === 'provider' && (
+        {(isSuperAdmin || isProviderAuthenticated) && activeTab === 'provider' && (
           <ProviderView
             lang={lang}
             onAddEntity={(newEnt) => {
