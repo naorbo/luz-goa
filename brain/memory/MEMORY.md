@@ -37,7 +37,7 @@
 
 ---
 
-## היסטוריית החלטות מרכזיות (Decision Log)
+- **2026-11-16:** הפרדת הרשאות מבוססת תפקידים (Role-Based Access): הפרדה בין `Super Admin` (`luzschedu@gmail.com`) בעל גישה מלאה לכלל המערכת, סביבת ה-TEST, ניהול לידים ואירועים גלובלי, לבין `Youth Center Admin` (`Oshrimiller@gmail.com`, `noy.lampelz@gmail.com`) המורשים להוסיף, לערוך, למחוק ולצפות ברשימות נרשמים אך ורק במרכז הנוער (`tab=youth_center` ו-`isYouthCenter == true`), ללא גישה לטאבים הגלובליים או לסביבת ה-TEST.
 - **2026-11-13:** שדרוג ה-Daemon לענן (`Dockerfile` + `render.yaml`) עם שרת HTTP מובנה (`/health`, `/summary`) ותמיכה בטעינת סשן מתוך משתנה סביבה (`LUZ_WA_SESSION_GZ_B64`), לפריסה רציפה 24/7 ללא עלות ($0) שפועלת גם כשהמחשב סגור.
 - **2026-11-13:** הקמת והפעלת Community Ingestion Daemon (`luz-community-daemon.cjs`) 24/7 להאזנה מקבילה ל-6 קבוצות קהילה בדרום גואה עם אכסון מקומי ב-SQLite ו-JSONL יומי, לצד סקריפט סיכום יומי מובנה (`luz-community-summary.cjs`) בחתכי קטגוריות וקבוצות.
 - **2026-11-13:** חיבור 3 קבוצות חדשות לסקרייפר הרב-קבוצתי (`SGC1`, `Parents with Children`, `House Hunt Canacona`) עם מנתחי `rental` / `kids_activity` / `event` והשארת תור ה-`moderation_queue` במצב `pending` (ללא פרסום אוטומטי).

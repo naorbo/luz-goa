@@ -16,6 +16,11 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | הפרדת הרשאות (Super Admin מול Youth Center Admin), הוספת אושרי ושליחת הודעת וואטסאפ אישית (`firebase.ts`, `App.tsx`, `firestore.rules`):**
+  - הוגדרה היררכיית תפקידים מובחנת: `isSuperAdmin` בלבד עבור `luzschedu@gmail.com` (גישה מלאה לטאבים `admin`, `events_admin`, `provider` ולסביבת ה-TEST), ו-`isYouthCenterAdmin` עבור `Oshrimiller@gmail.com` ו-`noy.lampelz@gmail.com` (הרשאות עריכה, הוספה, ניהול אירועים וצפייה ברשימות נרשמים למרכז הנוער בלבד).
+  - עדכון `firestore.rules` כך שמנהלי מרכז הנוער מורשים לעדכן ולמחוק אך ורק ישויות עם `isYouthCenter == true`, ולקרוא/לנהל את קולקציות `families` ו-`bookings`.
+  - בנייה ופריסה מוצלחת ל-Firebase (`firestore:rules` ו-`hosting` ב-`https://my-luz-dc028.web.app`) ודחיפה ל-Git master (`ac101a0`).
+  - שליחת הודעת וואטסאפ פרטית מפורטת לאושרי (`+972 50-506-9269`) דרך סשן הוואטסאפ המקושר, הכוללת קישור כניסה ישיר, הנחיות התחברות עם חשבון Google, והסבר על הודעות התזכורת האוטומטיות להורים שנשלחות על בסיס הנתונים שיזין (ערב לפני ב-20:00 ובוקר האירוע ב-09:30).
 - [x] **2026-11-16 | הקמת 6 דפי נחיתה מלאים ואירועים מקושרים לעסקים מקבוצת הוואטסאפ (`featuredBusinessesAndEvents.ts`, `prodData.ts`, `public/posters/*`, `BusinessProfileModal.tsx`, `CalendlySlotPicker.tsx`, `luz.ts`):**
   - הקמת דפי נחיתה דו-לשוניים, פוסטרים מקוריים (`public/posters/`) ואירועים/שיעורים מקושרים (`businessId`) עבור: **Gurukul Veda Life** (פטנם), **Equani Sound Meditation** (4 לוקיישנים + סדנאות), **Traditional Hatha Yoga — Pahadi Roots** (פטנם), **The Sanctuary Sauna & Ice Bath** (ג׳ונגל, א׳ 09:00–12:00), **Jnana Kanda Energy Healing** (קולום), ו-**Mor MindBody Coaching** (סשייני 1:1 של 90 דק׳).
   - שדרוג `CalendlySlotPicker` ו-`BusinessServiceOffer` לתמיכה בזמינות ייעודית **לפי סוג סשיין / אירוע** (ימים ושעות שונים לכל סוג מפגש בתוך אותו עסק), והצגת שעות פעילות מדויקות, מפות Google Maps וקישורי קבוצות וואטסאפ.
