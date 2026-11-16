@@ -614,7 +614,7 @@ const server = http.createServer((req, res) => {
   const pathname = urlObj.pathname;
 
   // 1. Health & Status
-  if (pathname === '/' || pathname === '/health') {
+  if (req.method === 'GET' && (pathname === '/' || pathname === '/health')) {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     const uptimeSec = Math.floor((Date.now() - startTime) / 1000);
     return res.end(
@@ -720,7 +720,7 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
-  if (req.method === 'POST' && (url.pathname === '/webhook/booking' || url.pathname === '/')) {
+  if (req.method === 'POST' && (pathname === '/webhook/booking' || pathname === '/')) {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk.toString();
