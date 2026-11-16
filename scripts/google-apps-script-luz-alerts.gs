@@ -251,7 +251,8 @@ function processReferralEvent_(data, spreadsheet, sheet) {
   const cleanRef = String(data.referralCode || 'WADO')
     .replace(/^#/, '')
     .replace(/^LUZ-/i, 'WADO-');
-  const providerDigits = String(provider.phone || '').replace(/[^0-9]/g, '');
+  const rawProviderPhone = String(provider.displayPhone || provider.phone || '');
+  const providerDigits = rawProviderPhone.replace(/[^0-9]/g, '');
   const hasOfficialWa = providerDigits.length >= 8;
 
   // 1. Append lead row to Google Sheets
@@ -263,7 +264,7 @@ function processReferralEvent_(data, spreadsheet, sheet) {
     provider.nameEn || provider.nameHe || '',
     provider.nameHe || '',
     provider.ownerOrHost || '',
-    hasOfficialWa ? provider.phone : 'אין וואטסאפ רשמי (No official WA)',
+    hasOfficialWa ? rawProviderPhone : 'אין וואטסאפ רשמי (No official WA)',
     provider.categoryOrType || '',
     provider.area || '',
     provider.contactLang === 'en' ? 'English' : 'Hebrew',

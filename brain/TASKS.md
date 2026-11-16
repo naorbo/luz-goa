@@ -16,6 +16,12 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | נעילת שליחת הודעות וואטסאפ לספקים טרם Onboarding, מחיקת מספר הדוגמה `+972-52-478-0033`, חיווי חוסר וואטסאפ רשמי בקבוצת `Wado - operations` ומעבר לקידומת `#WADO-XXXX` (`luz-community-daemon.cjs`, `referralAndAlerts.ts`, `CalendlySlotPicker.tsx`, `App.tsx`, `google-apps-script-luz-alerts.gs`):**
+  - **חסימת שליחת הודעות וואטסאפ לספקים לפני Onboarding:** הבוט והאתר אינם שולחים שום הודעת וואטסאפ אוטומטית לספק עצמו, אלא מדווחים אך ורק לקבוצת הניהול **`Wado - operations`**.
+  - **חיווי חוסר וואטסאפ רשמי:** כאשר לספק אין מספר וואטסאפ רשמי במערכת, ההודעה בקבוצת `Wado - operations` מציינת מפורשות: `⚠️ אין לספק וואטסאפ רשמי במערכת (No official WhatsApp on file)`.
+  - **מחיקת מספר הדוגמה `+972-52-478-0033`:** הוסר לחלוטין מכל קבצי הקוד, הדאטה והטמפלייטים (`App.tsx`, `EventsManagerView.tsx`, `ProviderView.tsx`, `YouthCenterView.tsx`, `BeitBinaView.tsx`, `ExploreView.tsx`, `beitBinaEvents.ts`, `youthCenterEvents.ts`, `prodData.ts`, `seedData.ts`, `referralAndAlerts.ts`, `providerAuth.ts`), ונוסף סינון `stripLegacySamplePhone` שמנקה אותו גם מ-`localStorage`.
+  - **קידומת `WADO` לכל הקודים המונפקים:** עודכן `CalendlySlotPicker.tsx` וכלל מנגנוני ה-Referral להנפיק קודים בפורמט `#WADO-XXXX-CAL` / `#WADO-XXXX` (כולל המרה אוטומטית ב-Apps Script וב-Daemon).
+  - **אימות E2E מול ה-Apps Script החדש שנפרס:** אומתה זרימה מלאה מקצה לקצה (`WADO-5062-CAL-E2E` -> Google Sheets -> העברה אוטומטית ל-Render -> הודעה ב-`Wado - operations`).
 - [x] **2026-11-16 | שליחת הודעת הכרזה חגיגית באנגלית לקבוצת `Wado - operations` על השקת הדומיין `wado.world` (`scripts/send-wado-domain-announcement.cjs`):**
   - שליחת הודעת וואטסאפ מפורטת לקבוצת הניהול `Wado - operations` (`120363433315035290@g.us`) עם עדכון על השקת הדומיין הרשמי `https://www.wado.world/` (והפניה מ-`https://wado.world/`).
   - פירוט משמעות המהלך (מיתוג גלובלי WADO המנותק ממיקום גיאוגרפי בודד, חוויית משתמש אחידה לכל האירועים, המתנ"ס והעסקים, ותשתית SEO מתקדמת) ואיחולי הצלחה לצוות בדרך החדשה.
