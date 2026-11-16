@@ -940,6 +940,10 @@ export function App() {
     }
 
     const matchedBiz = businesses.find((b) => b.id === businessId);
+    const cleanPhone = (matchedBiz?.phone || '').replace(/[^0-9]/g, '');
+    const validProviderPhone: string =
+      cleanPhone.length >= 7 && matchedBiz?.phone ? matchedBiz.phone : '+972-52-478-0033';
+
     handleTrackReferral({
       referralCode: record.referralCode || createBookingReferralCode(),
       actionType: 'slot_booking',
@@ -947,7 +951,7 @@ export function App() {
       providerNameHe: matchedBiz?.businessNameHe || newBk.entityTitleHe,
       providerNameEn: matchedBiz?.businessNameEn || newBk.entityTitleEn,
       ownerOrHostName: matchedBiz?.ownerNameEn || matchedBiz?.ownerNameHe || 'Business Owner',
-      providerPhone: matchedBiz?.phone || '+972-52-478-0033',
+      providerPhone: validProviderPhone,
       providerCategoryOrType: matchedBiz?.category || 'business',
       area: matchedBiz?.area || 'Colomb',
       providerContactLang: 'en',

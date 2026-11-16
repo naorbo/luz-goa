@@ -34,8 +34,8 @@ export const BRAND = {
   utmMedium: 'community_platform',
   utmCampaign: 'south_goa_referral',
 
-  /** Current canonical host (swap once custom domain is connected) */
-  canonicalUrl: 'https://my-luz-dc028.web.app',
-  shortHost: 'my-luz-dc028.web.app',
+  /** Current canonical host */
+  canonicalUrl: 'https://www.wado.world',
+  shortHost: 'wado.world',
   contactEmail: 'luzschedu@gmail.com',
 } as const;

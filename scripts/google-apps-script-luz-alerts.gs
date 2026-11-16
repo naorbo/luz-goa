@@ -34,8 +34,8 @@ const CONFIG = {
   TELEGRAM_BOT_TOKEN: '', // למשל: '123456789:ABCdefGHIjklMNO...'
   TELEGRAM_CHAT_ID: '',   // למשל: '987654321' או '-100123456789'
 
-  // אופציונלי: העברה אוטומטית גם לבוט הוואטסאפ "בן"
-  BEN_WHATSAPP_WEBHOOK_URL: '',
+  // אופציונלי: העברה אוטומטית גם לבוט הוואטסאפ "בן" / Wado Bot ב-Render
+  BEN_WHATSAPP_WEBHOOK_URL: 'https://wado-tcpf.onrender.com/webhook/booking',
 
   SHEET_TAB_NAME: 'LUZ_Referrals',
   WHATSAPP_LOG_TAB_NAME: 'Whatsapp Messages',
@@ -382,12 +382,16 @@ function processReferralEvent_(data, spreadsheet, sheet) {
   }
 
   if (CONFIG.BEN_WHATSAPP_WEBHOOK_URL) {
-    UrlFetchApp.fetch(CONFIG.BEN_WHATSAPP_WEBHOOK_URL, {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify(data),
-      muteHttpExceptions: true,
-    });
+    try {
+      UrlFetchApp.fetch(CONFIG.BEN_WHATSAPP_WEBHOOK_URL, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify(data),
+        muteHttpExceptions: true,
+      });
+    } catch (err) {
+      Logger.log('[Wado Bot Forward Warning] Could not reach Render bot: ' + err);
+    }
   }
 }
 

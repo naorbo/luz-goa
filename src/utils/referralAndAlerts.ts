@@ -382,38 +382,39 @@ export async function dispatchLeadReferralAlerts(
 
   const tasks: Promise<void>[] = [];
 
+  const webhookPayload = {
+    event: 'luz.provider_referral',
+    referralCode: event.referralCode,
+    environment: event.environment,
+    createdAt: event.createdAt,
+    timestampLocal: localTime,
+    actionType: event.actionType,
+    actionLabelEn,
+    actionLabelHe,
+    provider: {
+      id: event.providerId,
+      nameHe: event.providerNameHe,
+      nameEn: event.providerNameEn,
+      ownerOrHost: event.ownerOrHostName,
+      phone: event.providerPhone,
+      categoryOrType: event.providerCategoryOrType,
+      area: event.area,
+      contactLang: event.providerContactLang,
+    },
+    customer: {
+      name: event.customerName || (isHe ? 'אורח/ת בקהילה' : 'Community Visitor'),
+      phone: event.customerPhone || '',
+    },
+    serviceOrDateSummary: event.serviceOrDateSummary || '',
+    formattedAlertHe,
+  };
+
   // 1. Webhook / Google Apps Script Web App (Sheets + Gmail + Telegram + Bot "Ben")
   if (config.enableWebhook && config.webhookUrl.trim()) {
     const webhookUrl = config.webhookUrl.trim();
     const isAppsScript = isGoogleAppsScriptUrl(webhookUrl);
-    const webhookPayload = {
-      event: 'luz.provider_referral',
-      referralCode: event.referralCode,
-      environment: event.environment,
-      createdAt: event.createdAt,
-      timestampLocal: localTime,
-      actionType: event.actionType,
-      actionLabelEn,
-      actionLabelHe,
-      provider: {
-        id: event.providerId,
-        nameHe: event.providerNameHe,
-        nameEn: event.providerNameEn,
-        ownerOrHost: event.ownerOrHostName,
-        phone: event.providerPhone,
-        categoryOrType: event.providerCategoryOrType,
-        area: event.area,
-        contactLang: event.providerContactLang,
-      },
-      customer: {
-        name: event.customerName || (isHe ? 'אורח/ת בקהילה' : 'Community Visitor'),
-        phone: event.customerPhone || '',
-      },
-      serviceOrDateSummary: event.serviceOrDateSummary || '',
-      formattedAlertHe,
-    };
 
-  tasks.push(
+    tasks.push(
       (async () => {
         // Google Apps Script rejects CORS OPTIONS preflight if Content-Type is application/json,
         // so send text/plain;charset=utf-8 immediately on the first shot (still parsed via JSON.parse(e.postData.contents)).
@@ -488,6 +489,30 @@ export async function dispatchLeadReferralAlerts(
                 : `Webhook dispatch failed: ${err2 instanceof Error ? err2.message : 'Network error'}`,
             });
           }
+        }
+      })()
+    );
+  }
+
+  // 1b. Direct Cloud WhatsApp Bot Webhook (Wado Daemon on Render - 24/7 Operations & Partner Alert)
+  const isBookingAction =
+    event.actionType === 'slot_booking' ||
+    event.actionType === 'event_rsvp' ||
+    event.actionType === 'rental_booking';
+
+  if (isBookingAction) {
+    const renderBotUrl = 'https://wado-tcpf.onrender.com/webhook/booking';
+    tasks.push(
+      (async () => {
+        try {
+          await fetch(renderBotUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(webhookPayload),
+            keepalive: true,
+          });
+        } catch (err) {
+          console.warn('[Wado Bot Direct Push] Non-fatal client fallback dispatch:', err);
         }
       })()
     );

@@ -16,6 +16,12 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | חקירת מקרה `#LUZ-5062-CAL`, תיקון שיגור כפול (Dual Redundancy) ושידור ההודעה לקבוצת `Wado - operations` (`src/App.tsx`, `src/utils/referralAndAlerts.ts`, `scripts/google-apps-script-luz-alerts.gs`):**
+  - אותרה סיבת השורש לחוסר שליחת ההודעה עבור `#LUZ-5062-CAL`: (1) תלות בלעדית ב-Google Apps Script ללא קריאה ישירה מהדפדפן, כאשר ה-Web App של Apps Script טרם נפרס מחדש כגרסה חדשה ("New Version") או עבר Timeout מול שרת Render שהיה במצב שינה (Cold Start ב-Free Tier לוקח 40–50 שניות); (2) מספר הטלפון של העסק נקלט כ-`409` (פחות מ-8 ספרות), ולכן בוט הוואטסאפ דילג על הודעה ישירה לעסק.
+  - בוצע שידור מיידי ידני של ההתראה החסרה עבור `#LUZ-5062-CAL` לקבוצת `Wado - operations` (`ok: true, sent: true`).
+  - הוטמע מנגנון יתירות כפול (Dual Dispatch): הדפדפן משגר כעת את ההזמנה במקביל גם ל-Google Apps Script וגם ישירות ל-`https://wado-tcpf.onrender.com/webhook/booking` עם `keepalive: true` ואידמפוטנטיות מוחלטת (Deduplication ב-Render), כך שגם אם Apps Script נתקל בעיכוב, ההודעה מגיעה מיד.
+  - תוקן ה-fallback של `providerPhone` ב-`src/App.tsx` כך שמספר קצר מ-7 ספרות (כגון `409`) מוחלף אוטומטית במספר המוקד הרשמי (`+972-52-478-0033`).
+  - נבנה ונפרס בהצלחה ל-Firebase Hosting בכתובת הקנונית `https://my-luz-dc028.web.app/`.
 - [x] **2026-11-16 | שיוך בעלי עסקים עם Google Sign-In (`ownerEmail` + `firestore.rules`) ודשבורד אנליטיקת ספקים (`firebase.ts`, `firestore.rules`, `clickAnalytics.ts`, `AdminView.tsx`, `App.tsx`):**
   - הוספת `ownerEmail` ל-`CommunityBusiness` + כפתור `Sign in with Google (Business Owner)` בשער המארח, המאמת את מייל בעל העסק מול `business.ownerEmail` ונועל גישה לאירועי אותו עסק בלבד.
   - אכיפה בצד השרת ב-`firestore.rules` באמצעות פונקציית `isBusinessOwner(env, bizId)` לעדכון/מחיקת אירועים של העסק ולעדכון העסק עצמו.
