@@ -325,7 +325,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
     setEditPriceAmount(ev.priceAmount || 0);
     setEditPriceCurrency((ev.priceCurrency as any) || (ev.priceAmount ? 'INR' : 'FREE'));
     setEditHostName(ev.hostName || '');
-    setEditHostPhone(ev.hostPhone || '+972-52-478-0033');
+    setEditHostPhone(ev.hostPhone || '');
   };
 
   const handleSaveEditedEvent = (e: React.FormEvent) => {
@@ -399,7 +399,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
   const [newPriceAmount, setNewPriceAmount] = useState<number>(0);
   const [newPriceCurrency, setNewPriceCurrency] = useState<'INR' | 'ILS' | 'FREE'>('FREE');
   const [newHostName, setNewHostName] = useState('צוות מרכז הנוער גואה');
-  const [newHostPhone, setNewHostPhone] = useState('+972-52-478-0033');
+  const [newHostPhone, setNewHostPhone] = useState('');
 
   // Dedicated Google Sheet Webhook URL
   const [ycSheetWebhookUrl, setYcSheetWebhookUrl] = useState<string>(() => {
@@ -938,7 +938,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
             nameEn: `Youth Center — ${selectedEventForReg.titleEn}`,
             nameHe: `מרכז הנוער — ${selectedEventForReg.titleHe}`,
             ownerOrHost: selectedEventForReg.hostNameEn || selectedEventForReg.hostName || 'Youth Center Team',
-            phone: selectedEventForReg.hostPhone || '+972-52-478-0033',
+            phone: selectedEventForReg.hostPhone || '',
             categoryOrType: 'Youth Center Event',
             area: selectedEventForReg.area || 'Colomb',
             contactLang: 'en',
@@ -1252,7 +1252,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
       locationDetailsEn: 'Colomb Youth Center (near Shailish)',
       hostName: newHostName.trim() || 'צוות מרכז הנוער',
       hostNameEn: newHostName.trim() || 'Youth Center Team',
-      hostPhone: newHostPhone.trim() || '+972-52-478-0033',
+      hostPhone: newHostPhone.trim() || '',
       priceAmount: Number(newPriceAmount) || 0,
       priceCurrency: Number(newPriceAmount) > 0 ? (newPriceCurrency as any) : 'FREE',
       audience: 'youth_11_15',
@@ -1382,7 +1382,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
       'Liam Boiarsky',
       'Yes (Monthly Subscriber)',
       'Naor Boiarsky',
-      '+972-52-478-0033',
+      '',
       'None',
       'PROD',
     ];

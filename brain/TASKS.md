@@ -16,6 +16,10 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | שליחת הודעת הכרזה חגיגית באנגלית לקבוצת `Wado - operations` על השקת הדומיין `wado.world` (`scripts/send-wado-domain-announcement.cjs`):**
+  - שליחת הודעת וואטסאפ מפורטת לקבוצת הניהול `Wado - operations` (`120363433315035290@g.us`) עם עדכון על השקת הדומיין הרשמי `https://www.wado.world/` (והפניה מ-`https://wado.world/`).
+  - פירוט משמעות המהלך (מיתוג גלובלי WADO המנותק ממיקום גיאוגרפי בודד, חוויית משתמש אחידה לכל האירועים, המתנ"ס והעסקים, ותשתית SEO מתקדמת) ואיחולי הצלחה לצוות בדרך החדשה.
+  - נשלח בהצלחה בשעה 21:28 IST (לפני שעות שקטות 22:00–08:00 IST), מזהה הודעה: `3EB0AF650C87818FF89A6B`, כולל תיעוד אוטומטי בגיליון Google Sheets תחת `Whatsapp Messages`.
 - [x] **2026-11-16 | חיבור דומיין רשמי `wado.world` ו-`www.wado.world` לפיירבייס, הנפקת תעודת SSL ועדכון כללי של ה-SEO וה-Canonical (`src/config/brand.ts`, `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/utils/seoAndSchema.ts`, `GEMINI.md`, `MEMORY.md`):**
   - חיבור הדומיין `wado.world` שנרכש ב-GoDaddy ל-Firebase Hosting באמצעות אימות TXT `_acme-challenge` ורשומת A `199.36.158.100`, מחיקת כתובות החנייה הישנות של GoDaddy.
   - הגדרת שרשרת דומיינים: `https://wado.world` מפנה אוטומטית (301 Redirect) ל-`https://www.wado.world/`, שניהם מאובטחים בתעודת SSL של Google Trust Services.

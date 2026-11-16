@@ -87,7 +87,7 @@ function setupAndTestLuzAlerts() {
   const { spreadsheet, sheet } = getOrCreateLeadsSheet_();
   processReferralEvent_(
     {
-      referralCode: 'LUZ-TEST-GAS',
+      referralCode: 'WADO-TEST-GAS',
       environment: 'prod',
       actionType: 'whatsapp_click',
       actionLabelEn: 'Direct WhatsApp Inquiry',
@@ -133,10 +133,10 @@ function setupAndTestYouthCenterSheet() {
         participantName: 'Liam Boiarsky',
         isSubscriber: 'Yes (Subscriber)',
         parentName: 'Naor Boiarsky',
-        parentPhone: '+972-52-478-0033',
+        parentPhone: '',
         notes: 'Enthusiastic beginner',
       },
-      customer: { name: 'Liam Boiarsky', phone: '+972-52-478-0033' },
+      customer: { name: 'Liam Boiarsky', phone: '' },
       serviceOrDateSummary: 'Pottery Workshop | Friday, Nov 6 · 16:30 – 18:30 | Subscriber: Yes',
     },
     spreadsheet,

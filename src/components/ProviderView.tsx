@@ -38,8 +38,8 @@ const SAMPLE_WHATSAPP_MESSAGES = [
   {
     labelHe: 'דוגמה 1: הופעה חד-פעמית ברביעי',
     labelEn: 'Sample 1: Wed Live Concert',
-    textHe: 'הופעה אקוסטית חיה לשקיעה בגג של אילן בקולום!\nיום רביעי הקרוב ב-20:00, כניסה 400 רופי. מוזמנים להביא כלי נגינה וילדים. לפרטים: +972-52-478-0033',
-    textEn: 'Live Sunset Acoustic Concert on Ilan\'s Colomb Rooftop!\nThis Wednesday at 20:00, entrance 400 INR. Instruments & kids welcome. Contact: +972-52-478-0033',
+    textHe: 'הופעה אקוסטית חיה לשקיעה בגג של אילן בקולום!\nיום רביעי הקרוב ב-20:00, כניסה 400 רופי. מוזמנים להביא כלי נגינה וילדים. לפרטים: +91-98765-43210',
+    textEn: 'Live Sunset Acoustic Concert on Ilan\'s Colomb Rooftop!\nThis Wednesday at 20:00, entrance 400 INR. Instruments & kids welcome. Contact: +91-98765-43210',
   },
   {
     labelHe: 'דוגמה 2: השכרת בית בקולום (טווח תאריכים)',
@@ -73,7 +73,7 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
     isHe ? 'קולום, ליד החנות של שייליש' : 'Colomb, near Shailish Shop'
   );
   const [hostName, setHostName] = useState('');
-  const [hostPhone, setHostPhone] = useState('+972-52-478-0033');
+  const [hostPhone, setHostPhone] = useState('');
   const [priceAmount, setPriceAmount] = useState<number>(0);
   const [priceCurrency, setPriceCurrency] = useState<'INR' | 'ILS' | 'USD' | 'FREE'>('INR');
   const [audience, setAudience] = useState<AudienceGroup>('all');

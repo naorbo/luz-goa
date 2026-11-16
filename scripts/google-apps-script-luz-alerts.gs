@@ -50,7 +50,7 @@ function setupAndTestLuzAlerts() {
   const { spreadsheet, sheet } = getOrCreateLeadsSheet_();
   const samplePayload = {
     event: 'luz.provider_referral',
-    referralCode: 'LUZ-TEST-GAS',
+    referralCode: 'WADO-TEST-GAS',
     environment: 'prod',
     createdAt: new Date().toISOString(),
     timestampLocal: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' }),
@@ -67,7 +67,7 @@ function setupAndTestLuzAlerts() {
       contactLang: 'he',
     },
     customer: {
-      name: 'LUZ System Test',
+      name: 'WADO System Test',
       phone: '+972-52-000-0000',
     },
     serviceOrDateSummary: 'Verification test from luzschedu@gmail.com (Google Sheets + Gmail)',
@@ -96,7 +96,7 @@ function doGet(e) {
   return ContentService.createTextOutput(
     JSON.stringify({
       ok: true,
-      service: 'LUZ Goa Google Apps Script Webhook',
+      service: 'WADO Goa Google Apps Script Webhook',
       senderAccount: CONFIG.SENDER_EMAIL,
       status: 'active',
       timestamp: new Date().toISOString(),
@@ -109,9 +109,14 @@ function doPost(e) {
     const rawBody = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
     const data = JSON.parse(rawBody);
 
-    const dedupKey = 'luz_' + (data.referralCode || '') + '_' + (data.actionType || '');
+    const dedupKey = 'wado_' + (data.referralCode || '') + '_' + (data.actionType || '');
     const cache = CacheService.getScriptCache();
-    if (data.referralCode && data.referralCode !== 'LUZ-TEST-001' && cache.get(dedupKey)) {
+    if (
+      data.referralCode &&
+      data.referralCode !== 'WADO-TEST-001' &&
+      data.referralCode !== 'LUZ-TEST-001' &&
+      cache.get(dedupKey)
+    ) {
       return ContentService.createTextOutput(
         JSON.stringify({ ok: true, deduplicated: true })
       ).setMimeType(ContentService.MimeType.JSON);
@@ -243,17 +248,22 @@ function processReferralEvent_(data, spreadsheet, sheet) {
   const goaTime = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm:ss');
   const provider = data.provider || {};
   const customer = data.customer || {};
+  const cleanRef = String(data.referralCode || 'WADO')
+    .replace(/^#/, '')
+    .replace(/^LUZ-/i, 'WADO-');
+  const providerDigits = String(provider.phone || '').replace(/[^0-9]/g, '');
+  const hasOfficialWa = providerDigits.length >= 8;
 
   // 1. Append lead row to Google Sheets
   sheet.appendRow([
     goaTime,
-    '#' + (data.referralCode || 'LUZ'),
+    '#' + cleanRef,
     String(data.environment || 'prod').toUpperCase(),
     data.actionLabelHe || data.actionType || 'Provider Referral',
     provider.nameEn || provider.nameHe || '',
     provider.nameHe || '',
     provider.ownerOrHost || '',
-    provider.phone || '',
+    hasOfficialWa ? provider.phone : 'אין וואטסאפ רשמי (No official WA)',
     provider.categoryOrType || '',
     provider.area || '',
     provider.contactLang === 'en' ? 'English' : 'Hebrew',
@@ -265,21 +275,20 @@ function processReferralEvent_(data, spreadsheet, sheet) {
   // 2. Send formatted Gmail alert from luzschedu@gmail.com
   if (CONFIG.SEND_EMAIL_ALERTS && CONFIG.ADMIN_EMAIL) {
     const subject =
-      'LUZ Goa Lead: ' +
+      'WADO Goa Lead: ' +
       (provider.nameEn || provider.nameHe || 'Provider') +
       ' [#' +
-      (data.referralCode || 'LUZ') +
+      cleanRef +
       ']';
 
-    const providerDigits = String(provider.phone || '').replace(/[^0-9]/g, '');
     const customerDigits = String(customer.phone || '').replace(/[^0-9]/g, '');
 
     const htmlBody = [
       '<div dir="rtl" style="font-family:Arial,sans-serif;max-width:600px;background:#FAF6EE;padding:20px;border-radius:14px;border:1px solid #E5DCCB;color:#163024;">',
-      '<h2 style="margin:0 0 12px 0;color:#163024;">פנייה חדשה לספק מתוך פלטפורמת LUZ גואה</h2>',
+      '<h2 style="margin:0 0 12px 0;color:#163024;">פנייה חדשה לספק מתוך פלטפורמת WADO גואה</h2>',
       '<div style="background:#FFFFFF;padding:16px;border-radius:10px;border:1px solid #E5DCCB;line-height:1.7;">',
-      '<div><strong>מזהה הפניה (נשלח לספק):</strong> <span style="font-family:monospace;background:#163024;color:#EAB354;padding:2px 7px;border-radius:5px;">#' +
-        (data.referralCode || '') +
+      '<div><strong>מזהה הפניה:</strong> <span style="font-family:monospace;background:#163024;color:#EAB354;padding:2px 7px;border-radius:5px;">#' +
+        cleanRef +
         '</span></div>',
       '<div><strong>סוג פעולה:</strong> ' + (data.actionLabelHe || data.actionType || '') + '</div>',
       '<div><strong>ספק / שירות:</strong> ' +
@@ -292,7 +301,9 @@ function processReferralEvent_(data, spreadsheet, sheet) {
         ' | ' +
         (provider.area || '') +
         '</div>',
-      '<div><strong>טלפון ספק:</strong> <span dir="ltr">' + (provider.phone || '') + '</span></div>',
+      '<div><strong>טלפון ספק:</strong> <span dir="ltr">' +
+        (hasOfficialWa ? provider.phone : 'אין וואטסאפ רשמי (No official WA)') +
+        '</span></div>',
       '<div><strong>שפת הודעת השיוך לספק:</strong> ' +
         (provider.contactLang === 'en' ? 'English' : 'עברית') +
         '</div>',

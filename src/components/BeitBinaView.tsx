@@ -1034,7 +1034,7 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
       locationDetailsEn: 'Beit BINA Hub, South Goa',
       hostName: formHostName.trim() || 'בית בינ"ה בגואה',
       hostNameEn: 'Beit BINA Goa',
-      hostPhone: '+972-52-478-0033',
+      hostPhone: '',
       preferredContactLang: 'he',
       priceAmount: 0,
       priceCurrency: cleanExternal ? 'CONTACT' : 'FREE',

@@ -20,6 +20,7 @@ import {
   timeToMinutes,
 } from '../utils/availabilityEngine';
 import { buildGoogleCalendarUrl, downloadIcsFile } from '../utils/calendarAndParser';
+import { BRAND } from '../config/brand';
 
 interface CalendlySlotPickerProps {
   lang: Language;
@@ -167,7 +168,7 @@ export const CalendlySlotPicker: React.FC<CalendlySlotPickerProps> = ({
     const slotObj = currentDay.slots.find((s) => s.time === selectedSlot);
     if (!slotObj || !slotObj.available) return;
 
-    const refCode = `LUZ-${Math.floor(1000 + Math.random() * 9000)}-CAL`;
+    const refCode = `${BRAND.refPrefix}-${Math.floor(1000 + Math.random() * 9000)}-CAL`;
     const offerLabel = activeOffer ? (isHe ? activeOffer.nameHe : activeOffer.nameEn) : undefined;
     const { whatsappUrl } = onConfirmSlotBooking({
       selectedDate: currentDay.date,

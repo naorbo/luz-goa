@@ -131,12 +131,26 @@ function readJsonOrFallback<T>(key: string, fallback: T): T {
   }
 }
 
+function stripLegacySamplePhone(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const digits = raw.replace(/[^0-9]/g, '');
+  if (!digits || digits.length < 8 || digits.endsWith('524780033')) {
+    return '';
+  }
+  return raw;
+}
+
 function mergeWithSeedById<T extends { id: string }>(saved: T[], seed: T[]): T[] {
   const seedMap = new Map(seed.map((s) => [s.id, s]));
   const activeSaved = saved.filter((item) => !LEGACY_BEIT_BINA_EVENT_IDS.has(item.id));
   const updatedSaved = activeSaved.map((item) => {
     const seedItem = seedMap.get(item.id);
-    if (!seedItem) return item;
+    if (!seedItem) {
+      const cleanedItem = { ...item } as any;
+      if ('hostPhone' in cleanedItem) cleanedItem.hostPhone = stripLegacySamplePhone(cleanedItem.hostPhone) ?? '';
+      if ('phone' in cleanedItem) cleanedItem.phone = stripLegacySamplePhone(cleanedItem.phone) ?? '';
+      return cleanedItem as T;
+    }
     const isUneditedLegacy =
       !(item as any).updatedAt &&
       Boolean((seedItem as any).posterUrl || (seedItem as any).businessId);
@@ -155,9 +169,15 @@ function mergeWithSeedById<T extends { id: string }>(saved: T[], seed: T[]): T[]
     return {
       ...mergedBase,
       // Prefer seedItem phone and host numbers to eliminate stale cached group admin fallbacks
-      hostPhone: (seedItem as any).hostPhone !== undefined ? (seedItem as any).hostPhone : (item as any).hostPhone,
+      hostPhone:
+        stripLegacySamplePhone(
+          (seedItem as any).hostPhone !== undefined ? (seedItem as any).hostPhone : (item as any).hostPhone
+        ) ?? '',
       hostName: (seedItem as any).hostName !== undefined ? (seedItem as any).hostName : (item as any).hostName,
-      phone: (seedItem as any).phone !== undefined ? (seedItem as any).phone : (item as any).phone,
+      phone:
+        stripLegacySamplePhone(
+          (seedItem as any).phone !== undefined ? (seedItem as any).phone : (item as any).phone
+        ) ?? '',
       hostNameEn: (seedItem as any).hostNameEn ?? (item as any).hostNameEn,
       preferredContactLang:
         (seedItem as any).preferredContactLang ?? (item as any).preferredContactLang,
@@ -739,6 +759,9 @@ export function App() {
     }
 
     const matchedEnt = entities.find((e) => e.id === newBk.entityId);
+    const cleanEntPhone = (matchedEnt?.hostPhone || '').replace(/[^0-9]/g, '');
+    const validEntPhone: string =
+      cleanEntPhone.length >= 8 && matchedEnt?.hostPhone ? matchedEnt.hostPhone : '';
     handleTrackReferral({
       referralCode: record.referralCode || createBookingReferralCode(),
       actionType:
@@ -751,7 +774,7 @@ export function App() {
       providerNameHe: matchedEnt?.titleHe || newBk.entityTitleHe,
       providerNameEn: matchedEnt?.titleEn || newBk.entityTitleEn,
       ownerOrHostName: matchedEnt?.hostName || 'Community Host',
-      providerPhone: matchedEnt?.hostPhone || '+972-52-478-0033',
+      providerPhone: validEntPhone,
       providerCategoryOrType: matchedEnt?.type || newBk.entityType,
       area: matchedEnt?.area || 'Colomb',
       providerContactLang: 'en',
@@ -942,7 +965,7 @@ export function App() {
     const matchedBiz = businesses.find((b) => b.id === businessId);
     const cleanPhone = (matchedBiz?.phone || '').replace(/[^0-9]/g, '');
     const validProviderPhone: string =
-      cleanPhone.length >= 7 && matchedBiz?.phone ? matchedBiz.phone : '+972-52-478-0033';
+      cleanPhone.length >= 8 && matchedBiz?.phone ? matchedBiz.phone : '';
 
     handleTrackReferral({
       referralCode: record.referralCode || createBookingReferralCode(),

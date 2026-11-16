@@ -95,7 +95,8 @@ function toWhatsAppJid(rawPhone) {
 }
 
 async function dispatchWadoBookingAlert(payload) {
-  const ref = payload.referralCode || payload.id || '';
+  const rawRef = String(payload.referralCode || payload.id || '').replace(/^#/, '');
+  const ref = rawRef.replace(/^LUZ-/i, 'WADO-');
   if (ref && processedBookingRefs.has(ref)) {
     return { ok: true, deduplicated: true };
   }
@@ -111,17 +112,23 @@ async function dispatchWadoBookingAlert(payload) {
 
   const provider = payload.provider || {};
   const customer = payload.customer || {};
-  const bizName = provider.nameEn || provider.nameHe || 'Wado / LUZ Partner';
+  const bizName = provider.nameEn || provider.nameHe || 'WADO Partner';
   const summary = payload.serviceOrDateSummary || 'Session Booking';
   const custName = customer.name || 'Guest';
   const custPhone = customer.phone || 'N/A';
+  const bizJid = toWhatsAppJid(provider.phone);
+
+  const providerWaStatusLine = bizJid
+    ? `📱 *Provider WhatsApp:* ${provider.phone} _(Pre-onboarding — no auto-message sent to provider)_`
+    : `⚠️ *Provider WhatsApp:* אין לספק וואטסאפ רשמי במערכת _(No official WhatsApp on file — manual coordination needed)_`;
 
   const groupMsg = [
-    `📅 *New Booking Alert — Wado Operations*`,
+    `📅 *New Booking Alert — WADO Operations*`,
     `🏢 *Business:* ${bizName}`,
     `🗓️ *Session:* ${summary}`,
     `👤 *Customer:* ${custName}`,
-    `📞 *Phone:* ${custPhone}`,
+    `📞 *Customer Phone:* ${custPhone}`,
+    providerWaStatusLine,
     ref ? `🏷️ *Ref:* #${ref}` : '',
     `✅ Logged to Google Sheets.`,
   ]
@@ -145,10 +152,17 @@ async function dispatchWadoBookingAlert(payload) {
     console.error('[Wado Bot] Failed to send to Wado - operations:', err.message);
   }
 
-  const bizJid = toWhatsAppJid(provider.phone);
-  if (bizJid) {
+  // STRICT PRE-ONBOARDING GUARD:
+  // Never send unsolicited WhatsApp messages to a provider before they have explicitly agreed
+  // to onboard onto the WADO platform.
+  let businessNotified = false;
+  if (
+    bizJid &&
+    provider.onboarded === true &&
+    process.env.ALLOW_DIRECT_PROVIDER_WA === 'true'
+  ) {
     const bizMsg = [
-      `🌴 *New Booking via LUZ / Wado!*`,
+      `🌴 *New Booking via WADO!*`,
       `Hi ${provider.ownerOrHost || bizName},`,
       `A customer just booked a session with you:`,
       ``,
@@ -164,7 +178,8 @@ async function dispatchWadoBookingAlert(payload) {
 
     try {
       const sentBiz = await activeSock.sendMessage(bizJid, { text: bizMsg });
-      console.log(`[Wado Bot] Sent booking update to business (${bizJid})`);
+      businessNotified = true;
+      console.log(`[Wado Bot] Sent booking update to onboarded business (${bizJid})`);
       void logWhatsappOutgoingToSheets({
         source: 'wado_bot',
         targetType: 'business',
@@ -181,7 +196,12 @@ async function dispatchWadoBookingAlert(payload) {
   }
 
   if (ref) processedBookingRefs.add(ref);
-  return { ok: true, sent: true, businessNotified: Boolean(bizJid) };
+  return {
+    ok: true,
+    sent: true,
+    businessNotified,
+    hasOfficialProviderWhatsApp: Boolean(bizJid),
+  };
 }
 
 async function flushPendingBookingAlerts() {

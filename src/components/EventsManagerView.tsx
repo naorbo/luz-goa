@@ -147,7 +147,7 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
     defaultWindows: [{ start: '10:00', end: '14:00' }],
   });
   const [formHostName, setFormHostName] = useState('צוות מרכז הנוער גואה');
-  const [formHostPhone, setFormHostPhone] = useState('+972-52-478-0033');
+  const [formHostPhone, setFormHostPhone] = useState('');
   const [formPriceAmount, setFormPriceAmount] = useState<number>(0);
   const [formPriceCurrency, setFormPriceCurrency] = useState<'INR' | 'ILS' | 'USD' | 'FREE' | 'CONTACT'>('FREE');
   const [formAudience, setFormAudience] = useState<AudienceGroup>('youth_11_15');
@@ -226,7 +226,7 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
     setFormMapUrl(p.mapUrl || '');
     setFormWhatsappUrl(p.whatsappGroupUrl || '');
     setFormHostName(p.hostName || (isYouth ? 'צוות מרכז הנוער גואה' : 'צוות LUZ Goa'));
-    setFormHostPhone(p.hostPhone || '+972-52-478-0033');
+    setFormHostPhone(p.hostPhone || '');
     setFormPriceAmount(p.priceAmount ?? 0);
     setFormPriceCurrency(p.priceCurrency || 'FREE');
     setFormAudience(p.audience || (isYouth ? 'youth_11_15' : 'all'));
@@ -394,7 +394,7 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
       mapUrl: formMapUrl.trim() || undefined,
       whatsappGroupUrl: formWhatsappUrl.trim() || undefined,
       hostName: formHostName.trim() || (isHe ? 'מארח קהילתי' : 'Community Host'),
-      hostPhone: formHostPhone.trim() || '+972-52-478-0033',
+      hostPhone: formHostPhone.trim() || '',
       priceAmount: Number(formPriceAmount) || 0,
       priceCurrency: formPriceCurrency,
       audience: formAudience,

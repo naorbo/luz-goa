@@ -616,7 +616,7 @@ export const BenBotView: React.FC<BenBotViewProps> = ({
 {`POST /api/v1/whatsapp/webhook
 {
   "env": "${appEnv}",
-  "from": "+972524780033@c.us",
+  "from": "+919876543210@c.us",
   "senderName": "Naor",
   "messageType": "text",
   "text": "הופעה בגג של אילן ברביעי ב-20:00",

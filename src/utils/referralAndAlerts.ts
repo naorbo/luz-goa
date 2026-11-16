@@ -382,9 +382,30 @@ export async function dispatchLeadReferralAlerts(
 
   const tasks: Promise<void>[] = [];
 
+  const normalizedRefCode = (event.referralCode || '')
+    .replace(/^#/, '')
+    .replace(/^LUZ-/i, `${BRAND.refPrefix}-`);
+  const cleanProviderDigits = (event.providerPhone || '').replace(/[^0-9]/g, '');
+  const sanitizedProviderPhone =
+    cleanProviderDigits.length >= 8 ? event.providerPhone : '';
+
+  const isBookingAction =
+    event.actionType === 'slot_booking' ||
+    event.actionType === 'event_rsvp' ||
+    event.actionType === 'rental_booking';
+
+  const providerWaNote = sanitizedProviderPhone
+    ? `📱 Provider WhatsApp: ${sanitizedProviderPhone} (Pre-onboarding — manual coordination)`
+    : `⚠️ אין לספק וואטסאפ רשמי במערכת (No official WhatsApp on file)`;
+
+  const baseSummary = event.serviceOrDateSummary || '';
+  const summaryWithProviderStatus = isBookingAction
+    ? [baseSummary, providerWaNote].filter(Boolean).join('\n')
+    : baseSummary;
+
   const webhookPayload = {
     event: 'luz.provider_referral',
-    referralCode: event.referralCode,
+    referralCode: normalizedRefCode,
     environment: event.environment,
     createdAt: event.createdAt,
     timestampLocal: localTime,
@@ -396,7 +417,11 @@ export async function dispatchLeadReferralAlerts(
       nameHe: event.providerNameHe,
       nameEn: event.providerNameEn,
       ownerOrHost: event.ownerOrHostName,
-      phone: event.providerPhone,
+      // Pre-onboarding: keep provider.phone empty for the bot webhook so no unsolicited
+      // WhatsApp message is ever sent to the provider before onboarding
+      phone: '',
+      displayPhone: sanitizedProviderPhone,
+      onboarded: false,
       categoryOrType: event.providerCategoryOrType,
       area: event.area,
       contactLang: event.providerContactLang,
@@ -405,7 +430,7 @@ export async function dispatchLeadReferralAlerts(
       name: event.customerName || (isHe ? 'אורח/ת בקהילה' : 'Community Visitor'),
       phone: event.customerPhone || '',
     },
-    serviceOrDateSummary: event.serviceOrDateSummary || '',
+    serviceOrDateSummary: summaryWithProviderStatus,
     formattedAlertHe,
   };
 
@@ -495,11 +520,6 @@ export async function dispatchLeadReferralAlerts(
   }
 
   // 1b. Direct Cloud WhatsApp Bot Webhook (Wado Daemon on Render - 24/7 Operations & Partner Alert)
-  const isBookingAction =
-    event.actionType === 'slot_booking' ||
-    event.actionType === 'event_rsvp' ||
-    event.actionType === 'rental_booking';
-
   if (isBookingAction) {
     const renderBotUrl = 'https://wado-tcpf.onrender.com/webhook/booking';
     tasks.push(
@@ -676,14 +696,14 @@ export async function sendTestAlertAllChannels(
   const isHe = lang === 'he';
   const testEvent: LeadReferralEvent = {
     id: `ref-test-${Date.now()}`,
-    referralCode: 'LUZ-TEST-001',
+    referralCode: `${BRAND.refPrefix}-TEST-001`,
     environment: env,
     actionType: 'whatsapp_click',
     providerId: 'test-ping',
-    providerNameHe: 'בדיקת מערכת התראות LUZ גואה',
-    providerNameEn: 'LUZ Goa Notification Test',
+    providerNameHe: 'בדיקת מערכת התראות WADO גואה',
+    providerNameEn: 'WADO Goa Notification Test',
     ownerOrHostName: isHe ? 'נאור (בדיקה)' : 'Naor (Test)',
-    providerPhone: '+972-52-478-0033',
+    providerPhone: '',
     providerCategoryOrType: isHe ? 'בדיקת חיבור ערוצים' : 'Channel Connection Test',
     area: 'Colomb',
     providerContactLang: isHe ? 'he' : 'en',

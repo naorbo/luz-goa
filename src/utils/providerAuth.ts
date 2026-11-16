@@ -36,8 +36,7 @@ export function verifyBusinessHostPasscode(
   if (
     phoneDigits.length >= 8 &&
     !phoneDigits.includes('0000000') &&
-    !phoneDigits.includes('1234567') &&
-    !phoneDigits.endsWith('524780033')
+    !phoneDigits.includes('1234567')
   ) {
     const last4 = phoneDigits.slice(-4);
     const inputDigits = clean.replace(/[^\d]/g, '');

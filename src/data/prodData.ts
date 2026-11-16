@@ -177,7 +177,7 @@ export const PROD_ENTITIES: LuzEntity[] = [
     locationDetailsEn: 'Colomb, near Shailish’s shop',
     hostName: 'צוות ההקמה — מרכז הנוער גואה',
     hostNameEn: 'Youth Center Goa Founding Team',
-    hostPhone: '+972-52-478-0033',
+    hostPhone: '',
     priceAmount: 200,
     priceCurrency: 'ILS',
     audience: 'youth_11_15',

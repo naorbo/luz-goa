@@ -917,20 +917,6 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             <PlusCircle className="w-4 h-4" />
             <span>{isHe ? 'פורטל ספקים והעלאת אירוע' : 'Host Studio / Add Event'}</span>
           </button>
-
-          <a
-            href={`https://wa.me/972524780033?text=${encodeURIComponent(
-              isHe
-                ? 'היי! אשמח לפרסם אירוע / סדנה בלוח של WADO (דרום גואה).'
-                : 'Hi! I would like to submit an event to WADO (South Goa).'
-            )}`}
-            target="_blank"
-            rel="noreferrer"
-            className="px-4 py-2.5 rounded-full border border-paper/40 text-paper text-sm font-semibold hover:bg-paper hover:text-ink transition-colors flex items-center gap-1.5"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>{isHe ? 'תמיכה בוואטסאפ' : 'WhatsApp Support'}</span>
-          </a>
           <button
             type="button"
             onClick={onGoToBusinesses}

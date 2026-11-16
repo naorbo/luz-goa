@@ -78,8 +78,8 @@ export const ALL_LUZ_COLLECTIONS: Array<{
   },
   {
     id: 'referrals',
-    labelHe: 'מעקב לידים והפניות (#LUZ-XXXX)',
-    labelEn: 'Lead Referral Tracking (#LUZ-XXXX)',
+    labelHe: 'מעקב לידים והפניות (#WADO-XXXX)',
+    labelEn: 'Lead Referral Tracking (#WADO-XXXX)',
     phase: 'active',
     descHe: 'תיעוד כל הקלקה לוואטסאפ/טלפון/שריון תור של ספק בזמן אמת',
     descEn: 'Every WhatsApp click, call, and booking lead attributed to LUZ',

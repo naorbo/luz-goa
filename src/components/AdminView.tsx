@@ -437,7 +437,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     const sample = JSON.stringify(
       {
         event: 'luz.provider_referral',
-        referralCode: 'LUZ-1026-A8F2',
+        referralCode: 'WADO-1026-A8F2',
         environment: 'prod',
         actionType: 'whatsapp_click',
         actionLabelHe: 'פנייה ישירה בוואטסאפ לספק',
@@ -495,8 +495,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
           <p className="text-xs md:text-sm text-sand-200">
             {isHe
-              ? 'התראות בזמן אמת על כל פנייה לספק (#LUZ-XXXX), ניהול ערוצי Google Apps Script / טלגרם / אימייל והפקת Digest שבועי'
-              : 'Real-time provider referral alerts (#LUZ-XXXX), Google Apps Script / Telegram / Email routing, and weekly digests'}
+              ? 'התראות בזמן אמת על כל פנייה לספק (#WADO-XXXX), ניהול ערוצי Google Apps Script / טלגרם / אימייל והפקת Digest שבועי'
+              : 'Real-time provider referral alerts (#WADO-XXXX), Google Apps Script / Telegram / Email routing, and weekly digests'}
           </p>
         </div>
 
@@ -814,8 +814,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </h3>
               <p className="text-xs text-canopy-600 leading-relaxed">
                 {isHe
-                  ? 'בכל לחיצה על וואטסאפ של ספק, אתר חיצוני או קביעת תור — הספק מקבל הודעה ממותגת מ-LUZ גואה (#LUZ-XXXX בעברית או באנגלית בהתאם לספק), ואתה מקבל התראה מיידית לערוצים הפעילים כאן.'
-                  : 'Every provider WhatsApp click, website visit, or slot booking tags LUZ Goa (#LUZ-XXXX) for the provider and sends you an instant alert.'}
+                  ? 'בכל לחיצה על וואטסאפ של ספק, אתר חיצוני או קביעת תור — הספק מקבל הודעה ממותגת מ-LUZ גואה (#WADO-XXXX בעברית או באנגלית בהתאם לספק), ואתה מקבל התראה מיידית לערוצים הפעילים כאן.'
+                  : 'Every provider WhatsApp click, website visit, or slot booking tags LUZ Goa (#WADO-XXXX) for the provider and sends you an instant alert.'}
               </p>
             </div>
           </div>
@@ -1212,7 +1212,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           )}
         </form>
 
-        {/* Live Provider Referrals & Attribution Log (#LUZ-XXXX) */}
+        {/* Live Provider Referrals & Attribution Log (#WADO-XXXX) */}
         <div className="lg:col-span-5 bg-sand-50 rounded-2xl border border-sand-300 p-6 flex flex-col justify-between space-y-4">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
