@@ -37,11 +37,45 @@ const WADO_OPERATIONS_GROUP_JID =
 const pendingBookingAlerts = [];
 const processedBookingRefs = new Set();
 
+const GAS_WEBHOOK_URL =
+  process.env.LUZ_GAS_WEBHOOK_URL ||
+  'https://script.google.com/macros/s/AKfycbwGwt1q-aWG9CWNrCqDNBx2NG3w_cKQhNFTTxJ2XmIlHGNIh_aK2xM6jDIjq9Yj2LGp/exec';
+
+function getCurrentHourIST() {
+  const hourStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date());
+  return parseInt(hourStr, 10);
+}
+
 function isQuietHoursIST() {
-  const nowStr = new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour12: false });
-  const hourMatch = nowStr.match(/(\d{1,2}):\d{2}:\d{2}/);
-  const hour = hourMatch ? parseInt(hourMatch[1], 10) : 12;
+  const hour = getCurrentHourIST();
   return hour >= 22 || hour < 8;
+}
+
+async function logWhatsappOutgoingToSheets(entry) {
+  if (!GAS_WEBHOOK_URL) return;
+  try {
+    await fetch(GAS_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        event: 'luz.whatsapp_outgoing',
+        source: entry.source || 'wado_bot',
+        targetType: entry.targetType || 'group',
+        recipientName: entry.recipientName || '',
+        recipientJidOrPhone: entry.recipientJidOrPhone || '',
+        messageBody: entry.messageBody || '',
+        referralCode: entry.referralCode || '',
+        status: entry.status || 'sent',
+        messageId: entry.messageId || '',
+      }),
+    });
+  } catch (err) {
+    console.warn('[Sheets WA Log] Failed to log outgoing WA message:', err.message);
+  }
 }
 
 function toWhatsAppJid(rawPhone) {
@@ -95,8 +129,18 @@ async function dispatchWadoBookingAlert(payload) {
     .join('\n');
 
   try {
-    await activeSock.sendMessage(WADO_OPERATIONS_GROUP_JID, { text: groupMsg });
+    const sentGroup = await activeSock.sendMessage(WADO_OPERATIONS_GROUP_JID, { text: groupMsg });
     console.log(`[Wado Bot] Sent booking alert to Wado - operations (${WADO_OPERATIONS_GROUP_JID})`);
+    void logWhatsappOutgoingToSheets({
+      source: 'wado_bot',
+      targetType: 'group',
+      recipientName: 'Wado - operations',
+      recipientJidOrPhone: WADO_OPERATIONS_GROUP_JID,
+      messageBody: groupMsg,
+      referralCode: ref,
+      status: 'sent',
+      messageId: sentGroup?.key?.id || '',
+    });
   } catch (err) {
     console.error('[Wado Bot] Failed to send to Wado - operations:', err.message);
   }
@@ -119,8 +163,18 @@ async function dispatchWadoBookingAlert(payload) {
       .join('\n');
 
     try {
-      await activeSock.sendMessage(bizJid, { text: bizMsg });
+      const sentBiz = await activeSock.sendMessage(bizJid, { text: bizMsg });
       console.log(`[Wado Bot] Sent booking update to business (${bizJid})`);
+      void logWhatsappOutgoingToSheets({
+        source: 'wado_bot',
+        targetType: 'business',
+        recipientName: bizName,
+        recipientJidOrPhone: provider.phone || bizJid,
+        messageBody: bizMsg,
+        referralCode: ref,
+        status: 'sent',
+        messageId: sentBiz?.key?.id || '',
+      });
     } catch (err) {
       console.error(`[Wado Bot] Failed to send update to business (${bizJid}):`, err.message);
     }

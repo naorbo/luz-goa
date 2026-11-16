@@ -38,6 +38,8 @@ const CONFIG = {
   BEN_WHATSAPP_WEBHOOK_URL: '',
 
   SHEET_TAB_NAME: 'LUZ_Referrals',
+  WHATSAPP_LOG_TAB_NAME: 'Whatsapp Messages',
+  LEADS_SPREADSHEET_ID: '1Wy_m63Rrsux7XIpn_gpVPQufGWvbYKOu0YAPZzuLW6k',
 };
 
 /**
@@ -99,6 +101,18 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
     cache.put(dedupKey, '1', 15);
+
+    if (data.event === 'luz.whatsapp_outgoing') {
+      const waResult = processWhatsappOutgoingLog_(data);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          ok: true,
+          event: 'luz.whatsapp_outgoing',
+          tab: CONFIG.WHATSAPP_LOG_TAB_NAME,
+          sheetUrl: waResult.sheetUrl,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
 
     if (data.event === 'luz.youth_center_event_rsvp' && data.youthCenterEvent) {
       const ycResult = processYouthCenterEventRegistration_(data);
@@ -323,6 +337,22 @@ function processReferralEvent_(data, spreadsheet, sheet) {
   }
 
   // 4. Optional forward to "Ben" WhatsApp Bot
+  if (
+    data.actionType === 'whatsapp_click' ||
+    data.actionType === 'whatsapp_group_click'
+  ) {
+    processWhatsappOutgoingLog_({
+      source: 'web',
+      targetType: data.actionType === 'whatsapp_group_click' ? 'group' : 'business',
+      recipientName: provider.nameEn || provider.nameHe || '',
+      recipientJidOrPhone: provider.phone || '',
+      messageBody: data.serviceOrDateSummary || data.actionLabelEn || data.actionType,
+      referralCode: data.referralCode || '',
+      status: 'user_wa_click',
+      messageId: '',
+    });
+  }
+
   if (CONFIG.BEN_WHATSAPP_WEBHOOK_URL) {
     UrlFetchApp.fetch(CONFIG.BEN_WHATSAPP_WEBHOOK_URL, {
       method: 'post',
@@ -333,8 +363,16 @@ function processReferralEvent_(data, spreadsheet, sheet) {
   }
 }
 
-function getOrCreateLeadsSheet_() {
-  let ss = SpreadsheetApp.getActiveSpreadsheet();
+function getTargetSpreadsheet_() {
+  let ss = null;
+  if (CONFIG.LEADS_SPREADSHEET_ID) {
+    try {
+      ss = SpreadsheetApp.openById(CONFIG.LEADS_SPREADSHEET_ID);
+    } catch (e) {
+      ss = null;
+    }
+  }
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
     const props = PropertiesService.getScriptProperties();
     const savedId = props.getProperty('LUZ_GOA_SPREADSHEET_ID');
@@ -350,6 +388,53 @@ function getOrCreateLeadsSheet_() {
       props.setProperty('LUZ_GOA_SPREADSHEET_ID', ss.getId());
     }
   }
+  return ss;
+}
+
+function processWhatsappOutgoingLog_(data) {
+  const ss = getTargetSpreadsheet_();
+  let waSheet = ss.getSheetByName(CONFIG.WHATSAPP_LOG_TAB_NAME);
+  if (!waSheet) {
+    waSheet = ss.insertSheet(CONFIG.WHATSAPP_LOG_TAB_NAME);
+  }
+  if (waSheet.getLastRow() === 0) {
+    const headers = [
+      'Timestamp (IST)',
+      'Source',
+      'Target Type',
+      'Recipient Name',
+      'Recipient Phone / JID',
+      'Message Body',
+      'Referral Code',
+      'Status',
+      'Message ID',
+    ];
+    waSheet.appendRow(headers);
+    waSheet.setFrozenRows(1);
+    const headerRange = waSheet.getRange(1, 1, 1, headers.length);
+    headerRange.setBackground('#163024');
+    headerRange.setFontColor('#FAF6EE');
+    headerRange.setFontWeight('bold');
+  }
+
+  const goaTime = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm:ss');
+  waSheet.appendRow([
+    goaTime,
+    data.source || 'bot',
+    data.targetType || 'business',
+    data.recipientName || '',
+    data.recipientJidOrPhone || '',
+    data.messageBody || '',
+    data.referralCode || '',
+    data.status || 'sent',
+    data.messageId || '',
+  ]);
+
+  return { sheetUrl: ss.getUrl() };
+}
+
+function getOrCreateLeadsSheet_() {
+  const ss = getTargetSpreadsheet_();
 
   let sheet = ss.getSheetByName(CONFIG.SHEET_TAB_NAME);
   if (!sheet) {

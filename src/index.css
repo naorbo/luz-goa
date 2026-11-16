@@ -1,7 +1,3 @@
-/* Hallmark · shape: Catalogue & Almanac · genre: editorial · theme: Solstice (by request) · redesign: full
- * hero: Stage · nav: masthead · footer: colophon · imagery: photographs · signature: #LUZ-XXXX Dispatch Ledger · solstice: long-light
- * axes: light/high-contrast-serif/warm · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P9 H9 E9 S9 R9 V9 · weakest: S, replaced soft rounded SaaS cards with crisp ruled almanac plates and paper-3 hard offsets */
 @import "./tokens.css";
 @import "./base.css";
 
@@ -18,107 +14,20 @@
   }
 }
 
-/* Hallmark Editorial Surface & Control System */
+/* Editorial Rule & Surface Helpers */
 .hallmark-rule-top {
-  border-top: var(--rule-bar) solid var(--color-ink);
+  border-top: 2px solid var(--color-ink);
 }
 
 .hallmark-rule-hair {
   border-color: var(--color-rule);
 }
 
-.hallmark-plate {
-  background-color: var(--color-plate);
-  border: var(--rule-hair) solid var(--color-ink);
-  box-shadow: var(--shadow-card);
-  border-radius: var(--radius-card);
-  transition: box-shadow var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
-}
-
-.hallmark-plate-interactive:hover {
-  box-shadow: var(--shadow-card-hover);
-  transform: translateY(-2px);
-}
-
-.hallmark-well {
-  background-color: var(--color-paper-2);
-  border: var(--rule-hair) solid var(--color-rule);
-  border-radius: var(--radius-card);
-}
-
-.hallmark-well-gold {
-  background-color: var(--color-paper-2);
-  border: var(--rule-bar) solid var(--color-ink);
-  outline: var(--rule-hair) solid var(--color-gold);
-  outline-offset: -6px;
-  box-shadow: var(--shadow-card);
-}
-
-.hallmark-band-ink {
-  background-color: var(--color-ink);
-  color: var(--color-paper);
-  border-top: var(--rule-bar) solid var(--color-gold);
-}
-
-.hallmark-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-xs);
-  background-color: var(--color-accent);
-  color: var(--color-accent-ink);
-  border: var(--rule-hair) solid var(--color-ink);
-  border-radius: var(--radius-pill);
-  padding: var(--space-sm) var(--space-lg);
-  font-weight: 600;
-  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
-}
-
-.hallmark-btn-primary:hover {
-  background-color: var(--color-ink);
-  color: var(--color-paper);
-}
-
-.hallmark-btn-ink {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-xs);
-  background-color: transparent;
-  color: var(--color-ink);
-  box-shadow: inset 0 0 0 var(--rule-bar) var(--color-ink);
-  border-radius: var(--radius-card);
-  padding: var(--space-sm) var(--space-lg);
-  font-weight: 600;
-  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
-}
-
-.hallmark-btn-ink:hover {
-  background-color: var(--color-paper-2);
-  color: var(--color-accent);
-}
-
-.hallmark-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-xs);
-  background-color: transparent;
-  color: var(--color-ink);
-  border-bottom: var(--rule-bar) solid var(--color-ink);
-  padding: var(--space-xs) 0;
-  font-weight: 600;
-  transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
-}
-
-.hallmark-btn-secondary:hover {
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
-.hallmark-code {
-  font-family: var(--font-outlier);
-  font-variant-numeric: tabular-nums;
+@media (hover: hover) and (pointer: fine) {
+  .hallmark-plate-interactive:hover {
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-2px);
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {

@@ -64,6 +64,9 @@ import {
   sanitizeAndValidatePhone,
 } from './utils/securityGuard';
 import {
+  verifyBusinessHostPasscode,
+  getAuthorizedBusinessId,
+  setAuthorizedBusinessId,
   verifyProviderPasscode,
   isProviderSessionUnlocked,
   setProviderSessionUnlocked,
@@ -257,9 +260,10 @@ export function App() {
   const [initialBeitBinaEventId, setInitialBeitBinaEventId] = useState<string | null>(null);
   const [initialEditEntityId, setInitialEditEntityId] = useState<string | null>(null);
   const [initialNewEntityPreset, setInitialNewEntityPreset] = useState<Partial<LuzEntity> | null>(null);
-  const [isProviderAuthenticated, setIsProviderAuthenticated] = useState<boolean>(() =>
-    isProviderSessionUnlocked()
+  const [authorizedBusinessId, setAuthorizedBusinessIdState] = useState<string | null>(() =>
+    getAuthorizedBusinessId()
   );
+  const [pendingAuthBusinessId, setPendingAuthBusinessId] = useState<string | null>(null);
   const [providerPasscodeInput, setProviderPasscodeInput] = useState<string>('');
   const [providerPasscodeError, setProviderPasscodeError] = useState<string>('');
   const [firestoreStatus, setFirestoreStatus] = useState<
@@ -331,7 +335,11 @@ export function App() {
     }
     const editEventParam = params.get('edit_event') || params.get('edit');
     if (editEventParam) {
+      const matchedEvt = entities.find((e) => e.id === editEventParam);
       setInitialEditEntityId(editEventParam);
+      if (matchedEvt?.businessId) {
+        setPendingAuthBusinessId(matchedEvt.businessId);
+      }
       setActiveTab('events_admin');
       setSelectedEntity(null);
       return;
@@ -339,6 +347,7 @@ export function App() {
     const addForBizParam = params.get('add_for_biz');
     if (addForBizParam) {
       const matchedBiz = businesses.find((b) => b.id === addForBizParam);
+      setPendingAuthBusinessId(addForBizParam);
       if (matchedBiz) {
         setInitialNewEntityPreset({
           businessId: matchedBiz.id,
@@ -360,9 +369,13 @@ export function App() {
       return;
     }
     const passcodeParam = params.get('passcode') || params.get('code');
-    if (passcodeParam && verifyProviderPasscode(passcodeParam)) {
-      setProviderSessionUnlocked(true);
-      setIsProviderAuthenticated(true);
+    const targetBizIdForCode = params.get('biz') || params.get('business');
+    if (passcodeParam && targetBizIdForCode) {
+      const targetBiz = businesses.find((b) => b.id === targetBizIdForCode);
+      if (targetBiz && verifyBusinessHostPasscode(targetBiz, passcodeParam)) {
+        setAuthorizedBusinessId(targetBiz.id);
+        setAuthorizedBusinessIdState(targetBiz.id);
+      }
     }
     const eventId = params.get('event');
     if (eventId) {
@@ -532,11 +545,18 @@ export function App() {
   };
 
   const handleEditEventFromProfile = (event: LuzEntity) => {
+    const targetBizId = event.businessId || null;
+    if (!isSuperAdmin && authorizedBusinessId !== targetBizId) {
+      setPendingAuthBusinessId(targetBizId);
+    }
     setInitialEditEntityId(event.id);
     setActiveTab('events_admin');
   };
 
   const handleAddEventForBusiness = (biz: CommunityBusiness) => {
+    if (!isSuperAdmin && authorizedBusinessId !== biz.id) {
+      setPendingAuthBusinessId(biz.id);
+    }
     setInitialNewEntityPreset({
       businessId: biz.id,
       hostName: biz.businessNameEn || (isHe ? biz.businessNameHe : biz.businessNameEn),
@@ -554,16 +574,19 @@ export function App() {
 
   const handleProviderPasscodeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (verifyProviderPasscode(providerPasscodeInput)) {
-      setProviderSessionUnlocked(true);
-      setIsProviderAuthenticated(true);
+    const selectedBizId = pendingAuthBusinessId || businesses[0]?.id;
+    const targetBiz = businesses.find((b) => b.id === selectedBizId);
+    if (targetBiz && verifyBusinessHostPasscode(targetBiz, providerPasscodeInput)) {
+      setAuthorizedBusinessId(targetBiz.id);
+      setAuthorizedBusinessIdState(targetBiz.id);
+      setPendingAuthBusinessId(null);
       setProviderPasscodeError('');
       setProviderPasscodeInput('');
     } else {
       setProviderPasscodeError(
         isHe
-          ? 'קוד שגוי. קוד הגישה למארחים וספקים הוא: Luz2026'
-          : 'Invalid passcode. The host passcode is: Luz2026'
+          ? 'קוד שגוי עבור עסק זה. הזינו את 4 הספרות האחרונות של טלפון העסק או את קוד העסק הייעודי.'
+          : 'Invalid host code for this business. Enter the last 4 digits of the business phone or your assigned business host code.'
       );
     }
   };
@@ -1061,21 +1084,27 @@ export function App() {
       icon: Sparkles,
       badge: CORE_BEIT_BINA_EVENTS.length,
     },
-    ...((isSuperAdmin || isProviderAuthenticated)
+    ...((isSuperAdmin || Boolean(authorizedBusinessId))
       ? [
           {
             id: 'events_admin' as ActiveTab,
             labelHe: 'ניהול אירועים',
             labelEn: 'Events Manager',
             icon: CalendarDays,
-            badge: entities.length,
+            badge: isSuperAdmin
+              ? entities.length
+              : entities.filter((e) => e.businessId === authorizedBusinessId).length,
           },
-          {
-            id: 'provider' as ActiveTab,
-            labelHe: 'העלאת אירוע / סדנה',
-            labelEn: 'Provider Studio',
-            icon: PlusCircle,
-          },
+          ...(isSuperAdmin
+            ? [
+                {
+                  id: 'provider' as ActiveTab,
+                  labelHe: 'העלאת אירוע / סדנה',
+                  labelEn: 'Provider Studio',
+                  icon: PlusCircle,
+                },
+              ]
+            : []),
         ]
       : [
           {
@@ -1347,79 +1376,116 @@ export function App() {
           />
         )}
 
-        {/* Host Passcode Gate if on events_admin or provider without authentication */}
-        {!isSuperAdmin && !isProviderAuthenticated && (activeTab === 'events_admin' || activeTab === 'provider') && (
-          <section className="hallmark-plate p-6 sm:p-10 max-w-lg mx-auto text-center space-y-6 my-8">
-            <div className="w-16 h-16 rounded-3xl bg-accent/10 text-accent border border-accent/20 flex items-center justify-center mx-auto shadow-sm">
-              <KeyRound className="w-8 h-8" />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="font-display text-2xl font-bold text-ink">
-                {isHe ? 'פורטל ספקים ומארחים — LUZ Goa' : 'Host & Provider Portal — LUZ Goa'}
-              </h2>
-              <p className="text-sm text-muted max-w-sm mx-auto leading-relaxed">
-                {isHe
-                  ? 'מארגנים אירוע, מעבירים סדנה או מנהלים עסק? הזינו את קוד המארח כדי לערוך את פרטי האירועים שלכם, לעדכן זמנים או להוסיף סדנאות ולו״ז חדש:'
-                  : 'Hosting an event, teaching a class, or managing a space? Enter your host passcode to edit your event details, update schedules, or publish upcoming workshops:'}
-              </p>
-            </div>
-
-            <form onSubmit={handleProviderPasscodeSubmit} className="space-y-4 max-w-xs mx-auto">
-              <div className="space-y-1 text-start">
-                <label className="block text-xs font-semibold text-muted text-center">
-                  {isHe ? 'קוד גישה למארחים וספקים' : 'Host Passcode'}
-                </label>
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={providerPasscodeInput}
-                  onChange={(e) => {
-                    setProviderPasscodeInput(e.target.value);
-                    if (providerPasscodeError) setProviderPasscodeError('');
-                  }}
-                  placeholder={isHe ? 'הזינו קוד מארח (Luz2026)...' : 'Enter host passcode (Luz2026)...'}
-                  className="w-full px-4 py-3 text-center rounded-xl bg-paper border border-rule font-mono font-bold text-lg text-ink focus:outline-none focus:border-accent tracking-wider shadow-inner"
-                  autoFocus
-                />
+        {/* Scoped Business Host Passcode Gate */}
+        {!isSuperAdmin &&
+          (!authorizedBusinessId ||
+            (pendingAuthBusinessId && authorizedBusinessId !== pendingAuthBusinessId)) &&
+          (activeTab === 'events_admin' || activeTab === 'provider') && (
+            <section className="hallmark-plate p-6 sm:p-10 max-w-lg mx-auto text-center space-y-6 my-8">
+              <div className="w-16 h-16 rounded-3xl bg-accent/10 text-accent border border-accent/20 flex items-center justify-center mx-auto shadow-sm">
+                <KeyRound className="w-8 h-8" />
               </div>
 
-              {providerPasscodeError && (
-                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs font-semibold flex items-center gap-2 justify-center">
-                  <ShieldAlert className="w-4 h-4 shrink-0" />
-                  <span>{providerPasscodeError}</span>
+              <div className="space-y-2">
+                <h2 className="font-display text-2xl font-bold text-ink">
+                  {isHe ? 'פורטל ספקים ומארחים — LUZ / Wado' : 'Host & Provider Portal — LUZ / Wado'}
+                </h2>
+                <p className="text-sm text-muted max-w-sm mx-auto leading-relaxed">
+                  {isHe
+                    ? 'בחרו את העסק שלכם והזינו את קוד האימות (4 הספרות האחרונות של טלפון העסק או קוד העסק) כדי לערוך אך ורק את האירועים שלכם:'
+                    : 'Select your business and enter your verification code (last 4 digits of your business phone or your assigned business code) to manage only your own events:'}
+                </p>
+              </div>
+
+              <form onSubmit={handleProviderPasscodeSubmit} className="space-y-4 max-w-sm mx-auto">
+                <div className="space-y-1 text-start">
+                  <label className="block text-xs font-semibold text-muted">
+                    {isHe ? 'בחירת העסק שלך' : 'Select Your Business'}
+                  </label>
+                  <select
+                    value={pendingAuthBusinessId || businesses[0]?.id || ''}
+                    onChange={(e) => {
+                      setPendingAuthBusinessId(e.target.value);
+                      setProviderPasscodeError('');
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-paper border border-rule text-sm font-semibold text-ink focus:outline-none focus:border-accent"
+                  >
+                    {businesses.map((biz) => (
+                      <option key={biz.id} value={biz.id}>
+                        {isHe ? biz.businessNameHe : biz.businessNameEn}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              )}
 
-              <button
-                type="submit"
-                className="w-full hallmark-btn-primary py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>{isHe ? 'כניסה לעריכת אירועים' : 'Unlock Host Portal'}</span>
-              </button>
-            </form>
-          </section>
-        )}
+                <div className="space-y-1 text-start">
+                  <label className="block text-xs font-semibold text-muted">
+                    {isHe ? 'קוד גישה לעסק (4 ספרות אחרונות / קוד אישי)' : 'Business Host Code'}
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={providerPasscodeInput}
+                    onChange={(e) => {
+                      setProviderPasscodeInput(e.target.value);
+                      if (providerPasscodeError) setProviderPasscodeError('');
+                    }}
+                    placeholder={isHe ? 'הזינו קוד אימות לעסק...' : 'Enter business code...'}
+                    className="w-full px-4 py-3 text-center rounded-xl bg-paper border border-rule font-mono font-bold text-lg text-ink focus:outline-none focus:border-accent tracking-wider shadow-inner"
+                    autoFocus
+                  />
+                </div>
 
-        {(isSuperAdmin || isProviderAuthenticated) && activeTab === 'events_admin' && (
-          <EventsManagerView
-            entities={entities}
-            lang={lang}
-            appEnv={appEnv}
-            onAddEntity={handleAddEntity}
-            onUpdateEntity={handleUpdateEntity}
-            onDeleteEntity={handleDeleteEntity}
-            initialEditingEntityId={initialEditEntityId}
-            initialNewEntityPreset={initialNewEntityPreset}
-            onClearInitialState={() => {
-              setInitialEditEntityId(null);
-              setInitialNewEntityPreset(null);
-            }}
-          />
-        )}
+                {providerPasscodeError && (
+                  <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs font-semibold flex items-center gap-2 justify-center">
+                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                    <span>{providerPasscodeError}</span>
+                  </div>
+                )}
 
-        {(isSuperAdmin || isProviderAuthenticated) && activeTab === 'provider' && (
+                <button
+                  type="submit"
+                  className="w-full hallmark-btn-primary py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>{isHe ? 'כניסה לאירועי העסק שלי' : 'Unlock My Business Events'}</span>
+                </button>
+              </form>
+            </section>
+          )}
+
+        {(isSuperAdmin ||
+          (Boolean(authorizedBusinessId) &&
+            (!pendingAuthBusinessId || pendingAuthBusinessId === authorizedBusinessId))) &&
+          activeTab === 'events_admin' && (
+            <EventsManagerView
+              entities={entities}
+              lang={lang}
+              appEnv={appEnv}
+              onAddEntity={handleAddEntity}
+              onUpdateEntity={handleUpdateEntity}
+              onDeleteEntity={handleDeleteEntity}
+              initialEditingEntityId={initialEditEntityId}
+              initialNewEntityPreset={initialNewEntityPreset}
+              onClearInitialState={() => {
+                setInitialEditEntityId(null);
+                setInitialNewEntityPreset(null);
+              }}
+              authorizedBusinessId={authorizedBusinessId}
+              authorizedBusinessName={(() => {
+                const matched = businesses.find((b) => b.id === authorizedBusinessId);
+                return matched ? (isHe ? matched.businessNameHe : matched.businessNameEn) : undefined;
+              })()}
+              isSuperAdmin={isSuperAdmin}
+              onLockHostSession={() => {
+                setAuthorizedBusinessId(null);
+                setAuthorizedBusinessIdState(null);
+                setPendingAuthBusinessId(null);
+              }}
+            />
+          )}
+
+        {isSuperAdmin && activeTab === 'provider' && (
           <ProviderView
             lang={lang}
             onAddEntity={(newEnt) => {

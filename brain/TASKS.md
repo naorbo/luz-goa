@@ -16,6 +16,10 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-16 | תיעוד הודעות וואטסאפ בטאב `Whatsapp Messages`, בידוד עריכת אירועים לכל עסק בנפרד, ומנעול שעות שקטות IST (`google-apps-script-luz-alerts.gs`, `luz-community-daemon.cjs`, `providerAuth.ts`, `EventsManagerView.tsx`, `App.tsx`):**
+  - הוספת לוגיקה מלאה ב-`google-apps-script-luz-alerts.gs` וב-`luz-community-daemon.cjs` לתיעוד כל הודעת וואטסאפ יוצאת (מהבוט ומלחיצות באתר) בטאב **`Whatsapp Messages`** בגיליון `1Wy_m63Rrsux7XIpn_gpVPQufGWvbYKOu0YAPZzuLW6k`.
+  - בידוד הרשאות קפדני לכל עסק (`verifyBusinessHostPasscode` ב-`providerAuth.ts` + סינון קשיח ב-`EventsManagerView.tsx` לפי `authorizedBusinessId`): כל עסק מאמת קוד אישי (4 ספרות אחרונות של הטלפון או קוד עסק ייעודי) ויכול לערוך/להוסיף **אך ורק את האירועים שלו**.
+  - שימוש ב-`Intl.DateTimeFormat` (`Asia/Kolkata`, `h23`) ב-`luz-community-daemon.cjs` לאכיפה מדויקת של מנעול השעות השקטות `22:00–08:00` שעון הודו (`IST`).
 - [x] **2026-11-16 | אוטומציית הזמנות לגוגל שיטס + עדכון עסק + בוט וואטסאפ לקבוצת `Wado - operations` (`App.tsx`, `BusinessProfileModal.tsx`, `luz-community-daemon.cjs`):**
   - חיבור `handleBookBusinessSlot` ו-`handleConfirmBooking` ב-`src/App.tsx` לשיגור אוטומטי של `handleTrackReferral` (`slot_booking` / `event_rsvp`) עם פרטי הלקוח, העסק, התאריך, השעה והמחיר ל-Google Apps Script -> **Google Sheets** ומייל התראה.
   - שדרוג `scripts/luz-community-daemon.cjs` עם נקודת קצה `POST /webhook/booking` ופונקציית `dispatchWadoBookingAlert` ששולחת הודעת וואטסאפ אוטומטית לקבוצת הניהול **`Wado - operations`** (`120363433315035290@g.us`) וגם הודעת עדכון ישירה למספר הוואטסאפ של העסק (בכפוף למנעול שעות שקטות `22:00–08:00 IST`).

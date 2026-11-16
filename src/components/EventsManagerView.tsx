@@ -45,6 +45,10 @@ interface EventsManagerViewProps {
   initialEditingEntityId?: string | null;
   initialNewEntityPreset?: Partial<LuzEntity> | null;
   onClearInitialState?: () => void;
+  authorizedBusinessId?: string | null;
+  authorizedBusinessName?: string;
+  isSuperAdmin?: boolean;
+  onLockHostSession?: () => void;
 }
 
 const GOA_AREAS: GoaArea[] = ['Colomb', 'Palolem', 'Patnem', 'Agonda', 'Galgibaga'];
@@ -95,8 +99,13 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
   initialEditingEntityId,
   initialNewEntityPreset,
   onClearInitialState,
+  authorizedBusinessId,
+  authorizedBusinessName,
+  isSuperAdmin = false,
+  onLockHostSession,
 }) => {
   const isHe = lang === 'he';
+  const isScopedBusinessHost = Boolean(authorizedBusinessId && !isSuperAdmin);
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -149,9 +158,13 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
   // Dynamic Custom Fields State
   const [formCustomFields, setFormCustomFields] = useState<CustomFieldItem[]>([]);
 
-  // Filtered & Sorted Entities
+  // Filtered & Sorted Entities (strictly isolated to authorizedBusinessId for business hosts)
   const filteredEntities = useMemo(() => {
     return entities.filter((item) => {
+      if (isScopedBusinessHost) {
+        if (item.businessId !== authorizedBusinessId) return false;
+      }
+
       // Category filter
       if (filterCategory === 'youth_center' && !item.isYouthCenter) return false;
       if (filterCategory === 'community' && item.isYouthCenter) return false;
@@ -189,14 +202,14 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
       if (dateA !== dateB) return dateA.localeCompare(dateB);
       return (a.startTime || '16:00').localeCompare(b.startTime || '16:00');
     });
-  }, [entities, filterCategory, filterArea, searchQuery]);
+  }, [entities, filterCategory, filterArea, searchQuery, isScopedBusinessHost, authorizedBusinessId]);
 
   // Open Editor for Creating New Event (supports boolean for youth center or preset object)
   const handleOpenCreateModal = (preset?: Partial<LuzEntity> | boolean) => {
-    const isYouth = typeof preset === 'boolean' ? preset : Boolean(preset?.isYouthCenter);
+    const isYouth = !isScopedBusinessHost && (typeof preset === 'boolean' ? preset : Boolean(preset?.isYouthCenter));
     const p = typeof preset === 'object' && preset ? preset : {};
     setEditingEntityId(null);
-    setFormBusinessId(p.businessId);
+    setFormBusinessId(isScopedBusinessHost ? authorizedBusinessId || undefined : p.businessId);
     setFormTitleHe(p.titleHe || p.titleEn || '');
     setFormTitleEn(p.titleEn || p.titleHe || '');
     setFormDescHe(p.descriptionHe || p.descriptionEn || '');
@@ -433,6 +446,11 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
   // Confirm Delete
   const handleConfirmDelete = () => {
     if (!deleteConfirmEntity) return;
+    if (isScopedBusinessHost && deleteConfirmEntity.businessId !== authorizedBusinessId) {
+      alert(isHe ? 'אין הרשאה למחוק אירוע של עסק אחר.' : 'You can only delete events belonging to your business.');
+      setDeleteConfirmEntity(null);
+      return;
+    }
     onDeleteEntity(deleteConfirmEntity.id);
     setDeleteConfirmEntity(null);
     setSaveSuccessMsg(isHe ? 'האירוע נמחק בהצלחה.' : 'Event deleted successfully.');
@@ -464,18 +482,32 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-paper-2 text-xs font-semibold text-ink-2">
             <ShieldCheck className="w-3.5 h-3.5 text-accent" />
             <span>
-              {isHe
+              {isScopedBusinessHost
+                ? isHe
+                  ? `ניהול אירועים לעסק: ${authorizedBusinessName || authorizedBusinessId}`
+                  : `Business Host Mode: ${authorizedBusinessName || authorizedBusinessId}`
+                : isHe
                 ? `מסך ניהול אירועים מורשה (${appEnv.toUpperCase()})`
                 : `Authorized Events Manager (${appEnv.toUpperCase()})`}
             </span>
           </div>
 
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-            {isHe ? 'ניהול אירועים ושדות מותאמים אישית' : 'Events & Custom Fields Manager'}
+            {isScopedBusinessHost
+              ? isHe
+                ? `האירועים של ${authorizedBusinessName || 'העסק שלך'}`
+                : `Your Events — ${authorizedBusinessName || 'My Business'}`
+              : isHe
+              ? 'ניהול אירועים ושדות מותאמים אישית'
+              : 'Events & Custom Fields Manager'}
           </h1>
 
           <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
-            {isHe
+            {isScopedBusinessHost
+              ? isHe
+                ? 'באזור זה תוכלו לערוך את האירועים והסדנאות המשויכים לעסק שלכם בלבד, ולהוסיף מועדים ואירועים עתידיים חדשים.'
+                : 'Edit your business’s existing classes and events, or publish new upcoming dates. Access is strictly scoped to your business.'
+              : isHe
               ? 'כאן תוכלו לערוך, להוסיף, לשכפל ולמחוק אירועים מהלוח הראשי וממרכז הנוער, וכן להוסיף ולמחוק שדות מותאמים אישית לכל אירוע (ציוד, שעות, קישורים והנחיות).'
               : 'Add, edit, duplicate, and delete events across the main community calendar and the Youth Center. Dynamically manage custom fields on any event.'}
           </p>
@@ -483,14 +515,16 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleOpenCreateModal(true)}
-            className="px-4 py-2.5 rounded-full bg-emerald-700 text-white hover:bg-emerald-800 transition-colors text-xs font-bold inline-flex items-center gap-2 shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{isHe ? 'אירוע חדש למרכז הנוער' : 'Add Youth Event'}</span>
-          </button>
+          {!isScopedBusinessHost && (
+            <button
+              type="button"
+              onClick={() => handleOpenCreateModal(true)}
+              className="px-4 py-2.5 rounded-full bg-emerald-700 text-white hover:bg-emerald-800 transition-colors text-xs font-bold inline-flex items-center gap-2 shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isHe ? 'אירוע חדש למרכז הנוער' : 'Add Youth Event'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -498,8 +532,26 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
             className="hallmark-btn-primary text-xs font-bold !py-2.5 !px-5 inline-flex items-center gap-2 shadow-sm"
           >
             <PlusCircle className="w-4 h-4" />
-            <span>{isHe ? 'הוספת אירוע כללי חדש' : 'Add Community Event'}</span>
+            <span>
+              {isScopedBusinessHost
+                ? isHe
+                  ? 'הוספת אירוע / סדנה חדשה לעסק'
+                  : 'Add New Event / Class'
+                : isHe
+                ? 'הוספת אירוע כללי חדש'
+                : 'Add Community Event'}
+            </span>
           </button>
+
+          {isScopedBusinessHost && onLockHostSession && (
+            <button
+              type="button"
+              onClick={onLockHostSession}
+              className="px-4 py-2.5 rounded-full border border-rule bg-paper-2 text-ink-2 hover:text-ink text-xs font-semibold transition-colors"
+            >
+              {isHe ? 'החלפת עסק / נעילה' : 'Switch Business / Lock'}
+            </button>
+          )}
         </div>
       </section>
 
