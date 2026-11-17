@@ -626,6 +626,87 @@ function detectLanguage(text) {
   return /[\u0590-\u05FF]/.test(text) ? 'he' : 'en';
 }
 
+function matchTier1BusinessForQuery(text) {
+  if (/jachnun|ג'?חנון|malawach|שבת.*אוכל|אוכל.*שבת/i.test(text)) {
+    return {
+      bizId: 'prod-biz-chana-jachnun',
+      nameEn: 'Chana Handmade Jachnun',
+      nameHe: 'צ׳אנה (ג׳חנון ביתי)',
+    };
+  }
+  if (/mindbody|subconscious|תת-מודע|אימון רגשי|ליווי רגשי|life coach/i.test(text)) {
+    return {
+      bizId: 'prod-biz-mor-mindbody-coach',
+      nameEn: 'Mor MindBody Coaching',
+      nameHe: 'מור — אימון גוף-נפש',
+    };
+  }
+  if (/agonda.*(resort|stay|hotel|spa|pool|room|cottage)|simrose/i.test(text)) {
+    return {
+      bizId: 'prod-biz-simrose-agonda',
+      nameEn: 'Simrose Resort (Agonda)',
+      nameHe: 'Simrose Resort באגונדה',
+    };
+  }
+  if (/ayurved|panchakarma|abhyanga|איורוודה|פנצ'?קרמה|palm trees/i.test(text)) {
+    return {
+      bizId: 'prod-biz-palm-trees-ayurveda',
+      nameEn: 'The Palm Trees Ayurvedic Heritage',
+      nameHe: 'The Palm Trees איורוודה ויוגה',
+    };
+  }
+  if (/kranti|ytt|teacher training|ashtanga|vinyasa.*patnem/i.test(text)) {
+    return {
+      bizId: 'prod-biz-kranti-yoga-patnem',
+      nameEn: 'Kranti Yoga Tradition (Patnem)',
+      nameHe: 'Kranti Yoga בפטנם',
+    };
+  }
+  if (/bhakti|eco.*resort|organic.*colomb/i.test(text)) {
+    return {
+      bizId: 'prod-biz-bhakti-kutir-colomb',
+      nameEn: 'Bhakti Kutir (Colomb)',
+      nameHe: 'Bhakti Kutir בקולום',
+    };
+  }
+  if (/art resort|live music.*palolem/i.test(text)) {
+    return {
+      bizId: 'prod-biz-art-resort-palolem',
+      nameEn: 'Art Resort Goa (Palolem)',
+      nameHe: 'Art Resort בפאלולם',
+    };
+  }
+  if (/ciarans|palolem.*(resort|spa|boutique)/i.test(text)) {
+    return {
+      bizId: 'prod-biz-ciarans-palolem',
+      nameEn: 'Ciarans Beach Resort & Eco-Spa (Palolem)',
+      nameHe: 'Ciarans בפאלולם',
+    };
+  }
+  if (/cuba patnem|patnem.*beach hut/i.test(text)) {
+    return {
+      bizId: 'prod-biz-cuba-patnem',
+      nameEn: 'Cuba Patnem',
+      nameHe: 'Cuba Patnem',
+    };
+  }
+  if (/roundcube/i.test(text)) {
+    return {
+      bizId: 'prod-biz-roundcube-patnem',
+      nameEn: 'Roundcube (Patnem / Palolem)',
+      nameHe: 'Roundcube בפטנם',
+    };
+  }
+  if (/earth yoga/i.test(text)) {
+    return {
+      bizId: 'prod-biz-earth-yoga-village',
+      nameEn: 'Earth Yoga Village (Colomb)',
+      nameHe: 'Earth Yoga Village בקולום',
+    };
+  }
+  return null;
+}
+
 function buildReplyRadarAlert(record) {
   const text = (record.text || '').trim();
   if (text.length < 12 || processedRadarMsgIds.has(record.id)) return null;
@@ -658,7 +739,14 @@ function buildReplyRadarAlert(record) {
   let deepLink = 'https://www.wado.world/';
   let draftReply = '';
 
-  if (/kids|child|baby|toddler|babysit|nanny|playgroup|camp|school|ילדים|תינוק|פעוט|בייביסיטר|חוג|מתנס|מתנ"ס|משפחות/i.test(text)) {
+  const tier1Match = matchTier1BusinessForQuery(text);
+  if (tier1Match) {
+    topicLabel = `Tier 1 Match: ${tier1Match.nameEn}`;
+    deepLink = `https://www.wado.world/?biz=${tier1Match.bizId}`;
+    draftReply = isHebrew
+      ? `היי! ממליץ בחום לבדוק את *${tier1Match.nameHe}* — כל הפרטים, השעות ותיאום ישיר נמצאים כאן ב-WADO 👇\n${deepLink}`
+      : `Hey! Definitely check out *${tier1Match.nameEn}* — you can view their full details, hours, and connect directly on WADO 👇\n${deepLink}`;
+  } else if (/kids|child|baby|toddler|babysit|nanny|playgroup|camp|school|ילדים|תינוק|פעוט|בייביסיטר|חוג|מתנס|מתנ"ס|משפחות/i.test(text)) {
     topicLabel = 'Kids & Family / Youth Center';
     deepLink = 'https://www.wado.world/?tab=youth_center';
     draftReply = isHebrew
@@ -1056,9 +1144,123 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (req.method === 'POST' && pathname === '/webhook/daily-digest') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk.toString();
+      if (body.length > 20000) req.destroy();
+    });
+    req.on('end', async () => {
+      try {
+        const payload = JSON.parse(body || '{}');
+        const result = await dispatchDailyDigestToOps(payload.date);
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(JSON.stringify(result));
+      } catch (err) {
+        res.writeHead(400, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      }
+    });
+    return;
+  }
+
   res.writeHead(404, { 'Content-Type': 'text/plain' });
   res.end('Not Found');
 });
+
+// ============================================================================
+// DAILY COMMUNITY DIGEST HOOK -> Sends ONLY to WADO Ops (NEVER Community Groups)
+// ============================================================================
+let lastDigestDateSent = '';
+
+function buildDailyDigestHook(targetDateStr) {
+  const dateStr =
+    targetDateStr || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const msgs = getMessagesForDate(dateStr);
+
+  const pickTop = (cat, limit = 3) =>
+    msgs
+      .filter((m) => m.category === cat && (m.text || '').trim().length > 20)
+      .slice(-limit)
+      .map((m) => {
+        const clean = (m.text || '').replace(/\s+/g, ' ').trim();
+        const snippet = clean.length > 90 ? clean.slice(0, 87) + '...' : clean;
+        const areaTag = m.area && m.area !== 'South Goa' ? ` (${m.area})` : '';
+        return `• ${snippet}${areaTag}`;
+      });
+
+  const eventsList = pickTop('events_workshops', 3);
+  const housingList = pickTop('housing', 3);
+  const kidsList = pickTop('kids_family', 2);
+
+  const headerMsg = [
+    `📊 *WADO Daily Community Digest Hook — ${dateStr}*`,
+    `Captured *${msgs.length}* community messages today across 6 South Goa groups.`,
+    ``,
+    `👇 *Ready-to-forward digest draft below (sent ONLY to WADO Ops — never auto-posted to community groups):*`,
+  ].join('\n');
+
+  const hookLines = [`🌴 *Today in South Goa — WADO Daily Pulse* 🌴`, ``];
+
+  if (eventsList.length > 0) {
+    hookLines.push(`🧘 *Events & Workshops:*`, ...eventsList, ``);
+  }
+  if (housingList.length > 0) {
+    hookLines.push(`🏠 *Stays & Rentals:*`, ...housingList, ``);
+  }
+  if (kidsList.length > 0) {
+    hookLines.push(`👨‍👩‍👧 *Kids & Families:*`, ...kidsList, ``);
+  }
+  if (eventsList.length === 0 && housingList.length === 0 && kidsList.length === 0) {
+    hookLines.push(
+      `✨ *Live Events, Verified Businesses & Homes in Patnem, Palolem, Colomb & Agonda*`,
+      ``
+    );
+  }
+
+  hookLines.push(
+    `🔗 *Full live board, direct contacts & self-booking:*`,
+    `https://www.wado.world`
+  );
+
+  return { dateStr, totalCaptured: msgs.length, headerMsg, digestDraft: hookLines.join('\n') };
+}
+
+async function dispatchDailyDigestToOps(targetDateStr) {
+  const digest = buildDailyDigestHook(targetDateStr);
+  await sendOrQueueGroupAlert({
+    groupJid: WADO_OPERATIONS_GROUP_JID,
+    recipientName: 'Wado - operations',
+    messages: [digest.headerMsg, digest.digestDraft],
+  });
+  return {
+    ok: true,
+    sentTo: 'Wado - operations',
+    dateStr: digest.dateStr,
+    totalCaptured: digest.totalCaptured,
+  };
+}
+
+// Auto-trigger Daily Digest to WADO Ops at 18:30 IST (never to community groups)
+setInterval(() => {
+  const nowIstDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const nowIstTime = new Date().toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  if (nowIstTime === '18:30' && lastDigestDateSent !== nowIstDate) {
+    lastDigestDateSent = nowIstDate;
+    void dispatchDailyDigestToOps(nowIstDate);
+  }
+}, 45 * 1000);
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[HTTP Server] Health & Summary API listening on http://0.0.0.0:${PORT}`);

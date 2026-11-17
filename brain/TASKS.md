@@ -16,6 +16,11 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-17 | הקמת דפי נחיתה Tier 1 (9 עסקים בינלאומיים + שדרוג צ׳אנה ומור) ושדרוג Daemon הוואטסאפ (`src/data/tier1Businesses.ts`, `src/data/prodData.ts`, `scripts/luz-community-daemon.cjs`):**
+  - הוקמו דפי נחיתה דו-לשוניים מלאים (`EN` + `HE`) עם תפריטי שירותים, מפות Google, אתרים ואינסטגרם, וזמינות Calendly לכל 9 עסקי Tier 1 מה-Google Sheet: **Ciarans** (פאלולם), **Simrose Resort** (עסק דגל ראשון באגונדה!), **The Palm Trees Ayurvedic Heritage**, **Kranti Yoga Tradition**, **Bhakti Kutir**, **Art Resort**, **Cuba Patnem**, **Roundcube**, ו-**Earth Yoga Village**.
+  - שודרג פרופיל **צ׳אנה (`prod-biz-chana-jachnun`)** לפרופיל Tier 1 מלא (מנת ג׳חנון חמה, מארז קפוא לאפייה ביתית, מארז משפחתי לשבת + אירוע שבת מקושר) לצד פרופיל **מור (`prod-biz-mor-mindbody-coach`)** הקיים.
+  - שודרג `scripts/luz-community-daemon.cjs` עם מנוע התאמת קישורי Tier 1 חכם בתוך **Reply Radar** (`Wado | Reply radar`) + מנוע **Daily Community Digest Hook** יומי בשעה `18:30 IST` (ו-`POST /webhook/daily-digest`) השולח **אך ורק לקבוצת `Wado - operations`**, לעולם לא לקבוצות הקהילה החיצוניות.
+  - נבנה ונפרס בהצלחה ל-Firebase Hosting (`https://www.wado.world/`).
 - [x] **2026-11-17 | עדכון ה-Daemon (`luz-community-daemon.cjs`) ב-Render עם חוקי הניתוב ל-3 קבוצות הוואטסאפ החדשות:**
   - **קבוצה 1 (`Wado | Booking & Signups` — `120363433275918881@g.us`):** ניתוב כל התראות ההזמנות (`/webhook/booking`), הרשמות המשתמשים והמשפחות (`/webhook/signup`), קודי `#WADO-XXXX`, ואכיפת הגנת Pre-Onboarding לספקים.
   - **קבוצה 2 (`Wado | Reply radar` — `120363412273000041@g.us`):** מנוע ניתוח בזמן אמת (`analyzeAndDispatchReplyRadar`) המזהה בקשות להמלצות בקבוצות הקהילה ומנפיק הודעת הקשר + הודעת טיוטה נקייה להעתקה מהירה עם קישור עמוק רלוונטי ל-`https://www.wado.world/` (ללא שליחה אוטומטית לקבוצות חוץ).
@@ -126,21 +131,7 @@
 ---
 
 ## משימות פתוחות ומעקב שוטף (Backlog / Active)
-- [ ] **הקמת דפי נחיתה לעסקים בינלאומיים Tier 1 (מתוך ה-Google Sheet של קרוטיקה):**
-  - **Ciarans** (Palolem Beach, Boutique Beach Resort & Eco-Spa, `+91 92666 81192`)
-  - **Simrose Resort** (Agonda Beach, Beachfront Resort & Spa, `+91 85510 95500`) — ספק דגל ראשון לאגונדה!
-  - **The Palm Trees Ayurvedic Heritage / Yoga Resort** (Patnem/Rajbag, `+91 93738 96466`)
-  - **Kranti Yoga Tradition** (Patnem Beach, Yoga Teacher Training & Retreat, `+91 90226 31900`)
-  - **Bhakti Kutir** (Colomb/Palolem, Eco-Resort, Yoga & Wellness, `+91 98236 27258`)
-  - **Art Resort** (Palolem, Boutique Resort & Event Venue, `+91 87937 97387`)
-  - **Cuba Patnem** (Patnem Beach, Beach Huts & Restaurant, `+91 97644 42775`)
-  - **Roundcube** (Patnem/Palolem, Beach Resort & Restaurant, `+91 96732 02777`)
-  - **Earth Yoga Village** (Colomb/Tembewada, Yoga Retreat & Community)
-- [ ] **הקמת דפי נחיתה Tier 1 מורחבים למור (Mor MindBody) ולצ׳אנה (Chana Jachnun):**
-  - **מור (`prod-biz-mor-mindbody-coach`):** דף נחיתה ייעודי לסשיינים אישיים 1:1, מנוע זמינות Calendly, הצגת שיטת הטיפול והמלצות.
-  - **צ׳אנה (`prod-biz-chana-jachnun`):** שדרוג לפרופיל Tier 1 עשיר עם תפריט ג׳חנון מלא, תיאום משלוחי סופ״ש, מנות קפואות לאפייה ביתית וטופס הזמנה ישיר בוואטסאפ.
-- [ ] **גיבוש אסטרטגיית שיווק והפצה בוואטסאפ (מענה לשאלות בקבוצות + סיכום יומי כ-Hook):**
-  - בחינת שילוב תגובות אנושיות/אוטומטיות מועילות כשמישהו מחפש שירות/עסק בקבוצות הקהילה (Value-First, ללא ספאם).
-  - בחינת שידור סיכום יומי חכם (Daily Community Digest Hook) עם לינק מניע לפעולה לפלטפורמת WADO.
+- [ ] **פיילוט הפצת Daily Digest ומענה אנושי בקבוצות הקהילה (באישור מנהלי הקבוצות):**
+  - פנייה למנהלי קבוצות מרכזיים (SGC1 / הקהילה בדרום גואה) לאישור פרסום יומי של ה-Daily Community Digest Hook מתוך קבוצת `Wado - operations`.
 - [ ] **אישור וסינון פריטים ב-`moderation_queue`:** סקירה שוטפת דרך פאנל האדמין (`luzschedu@gmail.com`) של מודעות הדירות (`House Hunt Canacona`), סדנאות הילדים ואירועי הקהילה והעברתם ל-`approved`.
-- [ ] **הגדלת היצע הספקים המאומתים ב-`businesses` (יעד 50 ספקים):** כרגע יש 32 עסקים ב-`prodData.ts` (22 בפטנם, 10 בפאלולם, **0 באגונדה**). יש להשלים 18 ספקים נוספים בדגש על אגונדה ודיור/וילות (יישום מודל "פרופיל מתנה" 1-על-1 + קוד `#WADO-XXXX`).
+- [ ] **השלמת יעד 50 ספקים מאומתים ב-`businesses` (נמצאים ב-41 מתוך 50!):** נוספו 9 עסקי דגל Tier 1 כולל **Simrose Resort** באגונדה. נותרו 9 ספקים נוספים להשלמת יעד ה-50 (Tier 2/3 מהאקסל של קרוטיקה — Aloha Surf, Zest, Nireas, Karma Cafe, שירותי מוניות/קטנועים).

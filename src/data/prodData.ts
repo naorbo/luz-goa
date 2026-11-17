@@ -11,6 +11,10 @@ import {
   FEATURED_BUSINESSES,
   FEATURED_BUSINESS_EVENTS,
 } from './featuredBusinessesAndEvents';
+import {
+  TIER1_BUSINESSES,
+  TIER1_LINKED_EVENTS,
+} from './tier1Businesses';
 
 /**
  * ============================================================================
@@ -24,6 +28,7 @@ export const PROD_ENTITIES: LuzEntity[] = [
   ...CORE_BEIT_BINA_EVENTS,
   ...CORE_YOUTH_CENTER_EVENTS,
   ...FEATURED_BUSINESS_EVENTS,
+  ...TIER1_LINKED_EVENTS,
   {
     id: 'prod-evt-mount-sessions',
     type: 'event',
@@ -312,6 +317,7 @@ export const PROD_ENTITIES: LuzEntity[] = [
 
 export const PROD_BUSINESSES: CommunityBusiness[] = [
   ...FEATURED_BUSINESSES,
+  ...TIER1_BUSINESSES,
   // ================= 0. מתחמי אירוח, בתי קפה ומרחבים אקולוגיים (spaces_cafes) =================
   {
     id: 'prod-biz-the-mount-canacona',
@@ -1000,41 +1006,6 @@ export const PROD_BUSINESSES: CommunityBusiness[] = [
       },
     ],
     tags: ['טאלי', 'אוכל ביתי', 'מאמא טאלי', 'אוכל הודי'],
-    verifiedCommunityMember: true,
-  },
-  {
-    id: 'prod-biz-chana-jachnun',
-    category: 'food_culinary',
-    specialtyHe: 'ג׳חנון טבעוני בעבודת יד (ישיבה, קפוא ומשלוחים)',
-    specialtyEn: 'Handmade Vegan Jachnun — Dine-In, Frozen & Delivery',
-    businessNameHe: 'צ׳אנה (Chana) — ספיישל ג׳חנון ביתי ומשלוחים',
-    businessNameEn: 'Chana — Handmade Jachnun Special & Delivery',
-    ownerNameHe: 'צ׳אנה (Chana)',
-    ownerNameEn: 'Chana',
-    bioHe:
-      'ג׳חנון טבעוני בעבודת יד מקמח מנופה (מוגש עם 2 ג׳חנונים חמים, ביצה קשה, טחינה, חמוצים וחריף). אפשרות לישיבה במקום, הזמנת קפוא להכנה ביתית או משלוח עד הבית/גסטהאוס.',
-    bioEn:
-      'Handmade vegan Jachnun served with hard-boiled egg, tahini, pickles, and zhug. Available for dine-in, home delivery, or frozen for home baking.',
-    area: 'Patnem',
-    locationDetailsHe: 'דרום גואה — משלוחים עד הבית / גסטהאוס',
-    locationDetailsEn: 'South Goa — Dine-in & Home Delivery',
-    homeVisitAvailable: true,
-    phone: '+91-86004-01181',
-    preferredContactLang: 'en',
-    imageUrl: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&q=80&w=1000',
-    availableDays: [0, 6],
-    timeSlots: ['09:30', '11:00', '13:00', '19:30'],
-    bookedSlots: {},
-    servicesMenu: [
-      {
-        id: 'cj-1',
-        nameHe: 'מנת ג׳חנון מלאה בעבודת יד (2 ג׳חנונים, ביצה, טחינה וחמוצים)',
-        nameEn: 'Full Handmade Jachnun Plate',
-        priceAmount: 400,
-        priceCurrency: 'INR',
-      },
-    ],
-    tags: ['ג׳חנון', 'אוכל ישראלי', 'משלוחים', 'צ׳אנה'],
     verifiedCommunityMember: true,
   },
   {
