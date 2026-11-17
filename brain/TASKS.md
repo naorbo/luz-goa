@@ -16,6 +16,12 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-17 | הפצת תיאורי תפקיד באנגלית ל-3 קבוצות הוואטסאפ התפעוליות החדשות (`scripts/send-group-descriptions.cjs`):**
+  - שליחת תיאורי תפקיד מובנים ומעוצבים באנגלית מוכנים להעתקה ל-Group Settings ישירות לתוך 3 הקבוצות החדשות שנוצרו:
+    1. `Wado | Booking & Signups` (`120363433275918881@g.us`) — פיד עסקאות חי, הרשמות משתמשים ומעקב `#WADO-XXXX`. מזהה: `3EB03D025631B9E40FA62F`.
+    2. `Wado | Reply radar` (`120363412273000041@g.us`) — זיהוי שאלות בקבוצות קהילה ומשלוח טיוטת תגובה מיידית עם לינק ל-`wado.world`. מזהה: `3EB01A11E9B1F3F553F056`.
+    3. `Wado | Discovry & Moderation Queue` (`120363431950289014@g.us`) — שער בקרה ואישור (Quality Gate) לספקים ואירועים חדשים. מזהה: `3EB0302C284A8542542638`.
+  - ההודעות נשלחו בהצלחה מחוץ לשעות השקטות (12:03 IST), וזמינות להעתקה בלחיצה אחת לתיאור הקבוצה.
 - [x] **2026-11-16 | נעילת שליחת הודעות וואטסאפ לספקים טרם Onboarding, מחיקת מספר הדוגמה `+972-52-478-0033`, חיווי חוסר וואטסאפ רשמי בקבוצת `Wado - operations` ומעבר לקידומת `#WADO-XXXX` (`luz-community-daemon.cjs`, `referralAndAlerts.ts`, `CalendlySlotPicker.tsx`, `App.tsx`, `google-apps-script-luz-alerts.gs`):**
   - **חסימת שליחת הודעות וואטסאפ לספקים לפני Onboarding:** הבוט והאתר אינם שולחים שום הודעת וואטסאפ אוטומטית לספק עצמו, אלא מדווחים אך ורק לקבוצת הניהול **`Wado - operations`**.
   - **חיווי חוסר וואטסאפ רשמי:** כאשר לספק אין מספר וואטסאפ רשמי במערכת, ההודעה בקבוצת `Wado - operations` מציינת מפורשות: `⚠️ אין לספק וואטסאפ רשמי במערכת (No official WhatsApp on file)`.
@@ -115,5 +121,21 @@
 ---
 
 ## משימות פתוחות ומעקב שוטף (Backlog / Active)
+- [ ] **הקמת דפי נחיתה לעסקים בינלאומיים Tier 1 (מתוך ה-Google Sheet של קרוטיקה):**
+  - **Ciarans** (Palolem Beach, Boutique Beach Resort & Eco-Spa, `+91 92666 81192`)
+  - **Simrose Resort** (Agonda Beach, Beachfront Resort & Spa, `+91 85510 95500`) — ספק דגל ראשון לאגונדה!
+  - **The Palm Trees Ayurvedic Heritage / Yoga Resort** (Patnem/Rajbag, `+91 93738 96466`)
+  - **Kranti Yoga Tradition** (Patnem Beach, Yoga Teacher Training & Retreat, `+91 90226 31900`)
+  - **Bhakti Kutir** (Colomb/Palolem, Eco-Resort, Yoga & Wellness, `+91 98236 27258`)
+  - **Art Resort** (Palolem, Boutique Resort & Event Venue, `+91 87937 97387`)
+  - **Cuba Patnem** (Patnem Beach, Beach Huts & Restaurant, `+91 97644 42775`)
+  - **Roundcube** (Patnem/Palolem, Beach Resort & Restaurant, `+91 96732 02777`)
+  - **Earth Yoga Village** (Colomb/Tembewada, Yoga Retreat & Community)
+- [ ] **הקמת דפי נחיתה Tier 1 מורחבים למור (Mor MindBody) ולצ׳אנה (Chana Jachnun):**
+  - **מור (`prod-biz-mor-mindbody-coach`):** דף נחיתה ייעודי לסשיינים אישיים 1:1, מנוע זמינות Calendly, הצגת שיטת הטיפול והמלצות.
+  - **צ׳אנה (`prod-biz-chana-jachnun`):** שדרוג לפרופיל Tier 1 עשיר עם תפריט ג׳חנון מלא, תיאום משלוחי סופ״ש, מנות קפואות לאפייה ביתית וטופס הזמנה ישיר בוואטסאפ.
+- [ ] **גיבוש אסטרטגיית שיווק והפצה בוואטסאפ (מענה לשאלות בקבוצות + סיכום יומי כ-Hook):**
+  - בחינת שילוב תגובות אנושיות/אוטומטיות מועילות כשמישהו מחפש שירות/עסק בקבוצות הקהילה (Value-First, ללא ספאם).
+  - בחינת שידור סיכום יומי חכם (Daily Community Digest Hook) עם לינק מניע לפעולה לפלטפורמת WADO.
 - [ ] **אישור וסינון פריטים ב-`moderation_queue`:** סקירה שוטפת דרך פאנל האדמין (`luzschedu@gmail.com`) של מודעות הדירות (`House Hunt Canacona`), סדנאות הילדים ואירועי הקהילה והעברתם ל-`approved`.
-- [ ] **הגדלת היצע הספקים המאומתים ב-`businesses` (יעד 50 ספקים):** כרגע יש 32 עסקים ב-`prodData.ts` (22 בפטנם, 10 בפאלולם, **0 באגונדה**). יש להשלים 18 ספקים נוספים בדגש על אגונדה ודיור/וילות (יישום מודל "פרופיל מתנה" 1-על-1 + קוד `#LUZ-XXXX`).
+- [ ] **הגדלת היצע הספקים המאומתים ב-`businesses` (יעד 50 ספקים):** כרגע יש 32 עסקים ב-`prodData.ts` (22 בפטנם, 10 בפאלולם, **0 באגונדה**). יש להשלים 18 ספקים נוספים בדגש על אגונדה ודיור/וילות (יישום מודל "פרופיל מתנה" 1-על-1 + קוד `#WADO-XXXX`).
