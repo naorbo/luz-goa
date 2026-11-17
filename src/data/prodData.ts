@@ -31,13 +31,14 @@ export const PROD_ENTITIES: LuzEntity[] = [
   ...TIER1_LINKED_EVENTS,
   {
     id: 'prod-evt-mount-sessions',
+    businessId: 'prod-biz-the-mount-canacona',
     type: 'event',
     titleHe: 'The Mount Sessions: ג׳אם שקיעה ומוזיקה חיה בראש הגבעה',
     titleEn: 'The Mount Sessions: Sunset Acoustic & Live Jam',
     descriptionHe:
-      'מפגש מוזיקה חיה וג׳אם אקוסטי בשקיעה במתחם The Mount בקנקונה! פיצות טריות בטאבון, קוקטיילים טבעיים ואווירה קהילתית מחברת תחת כיפת השמיים.',
+      'מפגש מוזיקה חיה וג׳אם אקוסטי בשקיעה מדי שבוע במתחם The Mount בקנקונה! פיצות טריות בטאבון, קוקטיילים טבעיים ואווירה קהילתית מחברת תחת כיפת השמיים.',
     descriptionEn:
-      'Sunset acoustic live jam and music gathering at The Mount in Canacona! Wood-fired sourdough pizza, organic drinks, and conscious community vibes under the stars.',
+      'Weekly sunset acoustic live jam and music gathering at The Mount in Canacona! Wood-fired sourdough pizza, organic drinks, and conscious community vibes under the stars.',
     area: 'Palolem',
     locationDetailsHe: 'The Mount Eco-Resort, Tembewada, Canacona',
     locationDetailsEn: 'The Mount Eco-Resort, Tembewada, Canacona',
@@ -53,7 +54,8 @@ export const PROD_ENTITIES: LuzEntity[] = [
       'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1000',
     tags: ['The Mount', 'Live Music', 'קנקונה', 'ג׳אם', 'שקיעה', 'Music'],
     rsvpCount: 34,
-    date: '2026-11-08',
+    dayOfWeek: 0, // Sunday
+    weekCycle: 'all',
     startTime: '17:30',
     endTime: '22:00',
   },
@@ -255,13 +257,14 @@ export const PROD_ENTITIES: LuzEntity[] = [
   },
   {
     id: 'prod-evt-foraging-cards-nov',
-    type: 'event',
+    businessId: 'prod-biz-maya-zaluf',
+    type: 'workshop',
     titleHe: 'סדנת "קלפי ליקוט" והדפס בוטני בפטנם — מאיה זלוף',
     titleEn: '"Foraging Cards" & Botanical Print Workshop — Maya Zaluf',
     descriptionHe:
-      'סדנת עומק חווייתית (2–3 בנובמבר ו-9–10 בנובמבר בפטנם) המשלבת הדפס בוטני, דמיון מודרך, כתיבה ויצירת קלפים אישיים. פרטים והרשמה בפרטי או באתר Odena Wild.',
+      'סדנת עומק חווייתית שבועית בפטנם המשלבת הדפס בוטני, דמיון מודרך, כתיבה ויצירת קלפים אישיים. פרטים והרשמה בפרטי או באתר Odena Wild.',
     descriptionEn:
-      'Botanical printmaking, guided imagery, and personal card creation workshop in Patnem (Nov 2–3 & Nov 9–10).',
+      'Weekly botanical printmaking, guided imagery, and personal card creation workshop in Patnem.',
     area: 'Patnem',
     locationDetailsHe: 'פטנם (סטודיו מאיה זלוף)',
     locationDetailsEn: 'Patnem Studio',
@@ -276,7 +279,8 @@ export const PROD_ENTITIES: LuzEntity[] = [
     imageUrl: 'https://images.unsplash.com/photo-1452860606245-08befc0ff44b?auto=format&fit=crop&q=80&w=1000',
     tags: ['אומנות', 'קלפי ליקוט', 'הדפס בוטני', 'פטנם'],
     rsvpCount: 0,
-    date: '2026-11-02',
+    dayOfWeek: 3, // Wednesday
+    weekCycle: 'all',
     startTime: '10:00',
     endTime: '14:00',
   },
