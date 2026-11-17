@@ -1,18 +1,23 @@
 /**
  * ============================================================================
- * LUZ Goa — Community WhatsApp Ingestion Daemon & Web API (100% Read-Only)
+ * LUZ Goa / WADO — Community WhatsApp Ingestion Daemon & Operations Router
  * Runs 24/7 on local PC or any Cloud Server (Render / Koyeb / Fly / VPS).
  *
  * Capabilities:
  * 1. Persistent WhatsApp connection listening to 6 South Goa community groups.
  * 2. Automatic categorization (Housing, Rides, Events, Kids, Buy/Sell, Chat).
- * 3. Atomic local SQLite storage + daily JSONL logs.
- * 4. Built-in HTTP Server (Health check, Live Web Dashboard & Summary API).
- * 5. Supports zero-config Cloud Session via LUZ_WA_SESSION_GZ_B64 env variable.
+ * 3. Unified Operations Routing across 3 dedicated WADO WhatsApp groups:
+ *    - Wado | Booking & Signups (Live bookings, RSVPs, signups & #WADO-XXXX)
+ *    - Wado | Reply radar (High-intent queries + ready-to-copy wado.world replies)
+ *    - Wado | Discovry & Moderation Queue (New supply/events for Quality Gate)
+ * 4. Atomic local SQLite storage + daily JSONL logs + Google Sheets sync.
+ * 5. Built-in HTTP Server (Health check, Live Web Dashboard & Booking Webhooks).
  *
  * STRICT GUARDRAILS:
- * - 100% Read-Only (Zero outgoing WhatsApp messages)
- * - Strict exclusion of Youth center parents (120363430775078450@g.us)
+ * - Zero unsolicited messages to external community groups (Human-in-the-loop)
+ * - Strict Pre-Onboarding Guard for providers (no auto-WA before onboarded)
+ * - Strict Quiet Hours Lock (22:00-08:00 Asia/Kolkata IST) on all outgoing alerts
+ * - Strict exclusion of Youth center parents (120363430775078450@g.us) & internal ops groups
  * - Strict exclusion of all private 1-on-1 chats
  * ============================================================================
  */
@@ -25,17 +30,29 @@ const { execSync } = require('child_process');
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const startTime = Date.now();
 let totalMessagesCaptured = 0;
+let radarHitsCount = 0;
+let discoveryHitsCount = 0;
+let bookingsDispatchedCount = 0;
 let connectionStatus = 'initializing';
 let activeUser = null;
 let activeSock = null;
 
-// Wado Operations Management Group JID (Authorized for outgoing operational/booking alerts)
+// Authorized WADO Operational WhatsApp Groups
+const WADO_BOOKINGS_GROUP_JID =
+  process.env.WADO_BOOKINGS_GROUP_JID || '120363433275918881@g.us'; // Wado | Booking & Signups
+const WADO_REPLY_RADAR_GROUP_JID =
+  process.env.WADO_REPLY_RADAR_GROUP_JID || '120363412273000041@g.us'; // Wado | Reply radar
+const WADO_DISCOVERY_GROUP_JID =
+  process.env.WADO_DISCOVERY_GROUP_JID || '120363431950289014@g.us'; // Wado | Discovry & Moderation Queue
 const WADO_OPERATIONS_GROUP_JID =
-  process.env.WADO_OPERATIONS_GROUP_JID || '120363433315035290@g.us';
+  process.env.WADO_OPERATIONS_GROUP_JID || '120363433315035290@g.us'; // Legacy Wado - operations
 
 // Pending alerts queued during quiet hours (22:00-08:00 IST) or reconnect
-const pendingBookingAlerts = [];
+const pendingGroupAlerts = [];
+const MAX_PENDING_ALERTS = 200;
 const processedBookingRefs = new Set();
+const processedRadarMsgIds = new Set();
+const processedDiscoveryFingerprints = new Set();
 
 const GAS_WEBHOOK_URL =
   process.env.LUZ_GAS_WEBHOOK_URL ||
@@ -78,6 +95,48 @@ async function logWhatsappOutgoingToSheets(entry) {
   }
 }
 
+async function sendOrQueueGroupAlert({ groupJid, recipientName, messages, referralCode = '' }) {
+  const msgList = Array.isArray(messages) ? messages.filter(Boolean) : [messages].filter(Boolean);
+  if (msgList.length === 0) return { ok: false, error: 'empty_message' };
+
+  if (!activeSock || connectionStatus !== 'connected' || isQuietHoursIST()) {
+    if (pendingGroupAlerts.length < MAX_PENDING_ALERTS) {
+      pendingGroupAlerts.push({ groupJid, recipientName, messages: msgList, referralCode });
+    }
+    return {
+      ok: true,
+      queued: true,
+      reason: isQuietHoursIST() ? 'quiet_hours_ist' : 'socket_not_ready',
+    };
+  }
+
+  let sentCount = 0;
+  for (const text of msgList) {
+    try {
+      const sent = await activeSock.sendMessage(groupJid, { text });
+      sentCount++;
+      console.log(`[Wado Bot] Sent alert to ${recipientName} (${groupJid})`);
+      void logWhatsappOutgoingToSheets({
+        source: 'wado_bot',
+        targetType: 'group',
+        recipientName,
+        recipientJidOrPhone: groupJid,
+        messageBody: text,
+        referralCode,
+        status: 'sent',
+        messageId: sent?.key?.id || '',
+      });
+      if (msgList.length > 1) {
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    } catch (err) {
+      console.error(`[Wado Bot] Failed to send to ${recipientName} (${groupJid}):`, err.message);
+    }
+  }
+
+  return { ok: sentCount > 0, sent: sentCount > 0, sentCount };
+}
+
 function toWhatsAppJid(rawPhone) {
   if (!rawPhone) return null;
   let digits = String(rawPhone).replace(/[^\d]/g, '');
@@ -101,55 +160,61 @@ async function dispatchWadoBookingAlert(payload) {
     return { ok: true, deduplicated: true };
   }
 
-  if (!activeSock || connectionStatus !== 'connected' || isQuietHoursIST()) {
-    pendingBookingAlerts.push(payload);
-    return {
-      ok: true,
-      queued: true,
-      reason: isQuietHoursIST() ? 'quiet_hours_ist' : 'socket_not_ready',
-    };
-  }
+  const isSignup =
+    payload.type === 'signup' ||
+    payload.actionType === 'youth_center_signup' ||
+    payload.eventType === 'family_signup' ||
+    payload.eventType === 'user_signup';
 
   const provider = payload.provider || {};
   const customer = payload.customer || {};
   const bizName = provider.nameEn || provider.nameHe || 'WADO Partner';
-  const summary = payload.serviceOrDateSummary || 'Session Booking';
-  const custName = customer.name || 'Guest';
-  const custPhone = customer.phone || 'N/A';
+  const summary = payload.serviceOrDateSummary || (isSignup ? 'New User / Family Registration' : 'Session Booking');
+  const custName = customer.name || payload.parentName || 'Guest';
+  const custPhone = customer.phone || payload.parentPhone || 'N/A';
   const bizJid = toWhatsAppJid(provider.phone);
 
-  const providerWaStatusLine = bizJid
-    ? `📱 *Provider WhatsApp:* ${provider.phone} _(Pre-onboarding — no auto-message sent to provider)_`
-    : `⚠️ *Provider WhatsApp:* אין לספק וואטסאפ רשמי במערכת _(No official WhatsApp on file — manual coordination needed)_`;
+  let groupMsg = '';
+  if (isSignup) {
+    groupMsg = [
+      `🎟️ *New User Signup — WADO Bookings & Signups*`,
+      `👤 *Name:* ${custName}`,
+      `📞 *Phone:* ${custPhone}`,
+      summary ? `📋 *Details:* ${summary}` : '',
+      payload.area ? `📍 *Area:* ${payload.area}` : '',
+      ref ? `🏷️ *Ref:* #${ref}` : '',
+      `✅ Logged to Google Sheets.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  } else {
+    const providerWaStatusLine = bizJid
+      ? `📱 *Provider WhatsApp:* ${provider.phone} _(Pre-onboarding — no auto-message sent to provider)_`
+      : `⚠️ *Provider WhatsApp:* אין לספק וואטסאפ רשמי במערכת _(No official WhatsApp on file — manual coordination needed)_`;
 
-  const groupMsg = [
-    `📅 *New Booking Alert — WADO Operations*`,
-    `🏢 *Business:* ${bizName}`,
-    `🗓️ *Session:* ${summary}`,
-    `👤 *Customer:* ${custName}`,
-    `📞 *Customer Phone:* ${custPhone}`,
-    providerWaStatusLine,
-    ref ? `🏷️ *Ref:* #${ref}` : '',
-    `✅ Logged to Google Sheets.`,
-  ]
-    .filter(Boolean)
-    .join('\n');
+    groupMsg = [
+      `🎟️ *New Booking Alert — WADO Bookings & Signups*`,
+      `🏢 *Business:* ${bizName}`,
+      `🗓️ *Session:* ${summary}`,
+      `👤 *Customer:* ${custName}`,
+      `📞 *Customer Phone:* ${custPhone}`,
+      providerWaStatusLine,
+      ref ? `🏷️ *Ref:* #${ref}` : '',
+      `✅ Logged to Google Sheets.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
 
-  try {
-    const sentGroup = await activeSock.sendMessage(WADO_OPERATIONS_GROUP_JID, { text: groupMsg });
-    console.log(`[Wado Bot] Sent booking alert to Wado - operations (${WADO_OPERATIONS_GROUP_JID})`);
-    void logWhatsappOutgoingToSheets({
-      source: 'wado_bot',
-      targetType: 'group',
-      recipientName: 'Wado - operations',
-      recipientJidOrPhone: WADO_OPERATIONS_GROUP_JID,
-      messageBody: groupMsg,
-      referralCode: ref,
-      status: 'sent',
-      messageId: sentGroup?.key?.id || '',
-    });
-  } catch (err) {
-    console.error('[Wado Bot] Failed to send to Wado - operations:', err.message);
+  const dispatchRes = await sendOrQueueGroupAlert({
+    groupJid: WADO_BOOKINGS_GROUP_JID,
+    recipientName: 'Wado | Booking & Signups',
+    messages: [groupMsg],
+    referralCode: ref,
+  });
+
+  if (dispatchRes.queued) {
+    return dispatchRes;
   }
 
   // STRICT PRE-ONBOARDING GUARD:
@@ -157,6 +222,7 @@ async function dispatchWadoBookingAlert(payload) {
   // to onboard onto the WADO platform.
   let businessNotified = false;
   if (
+    !isSignup &&
     bizJid &&
     provider.onboarded === true &&
     process.env.ALLOW_DIRECT_PROVIDER_WA === 'true'
@@ -196,6 +262,7 @@ async function dispatchWadoBookingAlert(payload) {
   }
 
   if (ref) processedBookingRefs.add(ref);
+  bookingsDispatchedCount++;
   return {
     ok: true,
     sent: true,
@@ -204,19 +271,22 @@ async function dispatchWadoBookingAlert(payload) {
   };
 }
 
-async function flushPendingBookingAlerts() {
+async function flushPendingAlerts() {
   if (!activeSock || connectionStatus !== 'connected' || isQuietHoursIST()) return;
-  while (pendingBookingAlerts.length > 0) {
-    const next = pendingBookingAlerts.shift();
-    if (next) await dispatchWadoBookingAlert(next);
+  while (pendingGroupAlerts.length > 0) {
+    const next = pendingGroupAlerts.shift();
+    if (next) {
+      await sendOrQueueGroupAlert(next);
+      await new Promise((r) => setTimeout(r, 600));
+    }
   }
 }
 
 setInterval(() => {
-  void flushPendingBookingAlerts();
+  void flushPendingAlerts();
 }, 5 * 60 * 1000);
 
-// Target Groups Registry
+// Target Groups Registry (Monitored 24/7)
 const TARGET_GROUPS = {
   '120363203819891865@g.us': {
     name: 'הקהילה! חיים בדרום גואה❤',
@@ -250,9 +320,13 @@ const TARGET_GROUPS = {
   },
 };
 
-// Strictly Excluded Groups (Youth Center internal communications)
+// Strictly Excluded Groups (Youth Center + WADO internal operational channels)
 const EXCLUDED_GROUPS = new Set([
   '120363430775078450@g.us', // Youth center parents
+  '120363433315035290@g.us', // Wado - operations
+  '120363433275918881@g.us', // Wado | Booking & Signups
+  '120363412273000041@g.us', // Wado | Reply radar
+  '120363431950289014@g.us', // Wado | Discovry & Moderation Queue
 ]);
 
 // Directories
@@ -537,10 +611,201 @@ function recordMessage(msgObj) {
   };
   fs.appendFileSync(jsonlFile, JSON.stringify(record) + '\n', 'utf8');
   void syncCommunityMessageToSheets(record);
+  void analyzeAndDispatchReplyRadar(record);
+  void analyzeAndDispatchDiscovery(record);
 
   console.log(
     `[${timeStr}] [${groupName.slice(0, 20)}] [${category.toUpperCase()}] ${senderName || senderPhone}: ${text.slice(0, 60).replace(/\n/g, ' ')}...`
   );
+}
+
+// ============================================================================
+// REPLY RADAR ENGINE -> Routes High-Intent Queries to "Wado | Reply radar"
+// ============================================================================
+function detectLanguage(text) {
+  return /[\u0590-\u05FF]/.test(text) ? 'he' : 'en';
+}
+
+function buildReplyRadarAlert(record) {
+  const text = (record.text || '').trim();
+  if (text.length < 12 || processedRadarMsgIds.has(record.id)) return null;
+
+  // Ignore obvious offers / advertisements from sellers
+  if (
+    /(?:for rent|available from|join us|book your spot|dm me|whatsapp me|למכירה|מוזמנים|הרשמה בקישור|להשכרה מהיום)/i.test(
+      text
+    ) &&
+    !/\?/.test(text)
+  ) {
+    return null;
+  }
+
+  const isHebrewQuery =
+    /(?:מחפש|מחפשת|מחפשים|מישהו מכיר|מי מכיר|יש למישהו המלצה|אשמח להמלצה|מחפש המלצה|איפה יש|איפה אפשר|צריך עזרה|דרוש|דרושה|מכירים מישהו|ממליצים על|יודעים איפה)/i.test(
+      text
+    );
+  const isEnglishQuery =
+    /(?:looking for|anyone know|any recommendations|recommend a|can someone recommend|does anyone have|where can i find|searching for|need a good|\biso\b|in search of|who teaches|looking to rent)/i.test(
+      text
+    );
+
+  if (!isHebrewQuery && !isEnglishQuery) return null;
+
+  const isHebrew = detectLanguage(text) === 'he' || isHebrewQuery;
+  const snippet = text.length > 260 ? text.slice(0, 260) + '...' : text;
+
+  let topicLabel = 'General Community Request';
+  let deepLink = 'https://www.wado.world/';
+  let draftReply = '';
+
+  if (/kids|child|baby|toddler|babysit|nanny|playgroup|camp|school|ילדים|תינוק|פעוט|בייביסיטר|חוג|מתנס|מתנ"ס|משפחות/i.test(text)) {
+    topicLabel = 'Kids & Family / Youth Center';
+    deepLink = 'https://www.wado.world/?tab=youth_center';
+    draftReply = isHebrew
+      ? `היי! ממליץ בחום לבדוק בעמוד מרכז הנוער והמשפחות של WADO, מרוכזים שם כל החוגים, הפעילויות והחיבורים למשפחות בדרום גואה 👇\n${deepLink}`
+      : `Hey! Check out the WADO Youth Center & Family hub — all upcoming kids activities, playgroups, and family resources in South Goa are listed right here 👇\n${deepLink}`;
+  } else if (/villa|house|room|apartment|1bhk|2bhk|3bhk|bhk|sublet|stay|rent|cottage|וילה|דירה|חדר|להשכרה|סאבלט|בית/i.test(text)) {
+    topicLabel = 'Housing & Villas';
+    deepLink = 'https://www.wado.world/?tab=explore';
+    draftReply = isHebrew
+      ? `היי! כדאי להציץ ב-WADO, אנחנו מרכזים שם בתים, וילות ואירועים עדכניים בדרום גואה ישירות מול מארחים בקהילה 👇\n${deepLink}`
+      : `Hey! You can check WADO — it lists verified local stays, villas, and community listings in South Goa 👇\n${deepLink}`;
+  } else if (/yoga|massage|sound|heal|breath|therap|coach|driver|taxi|cab|scooter|bike|clean|maid|cook|food|chef|doctor|dentist|יוגה|עיסוי|מסאז|מטפל|סאונד|נהג|מונית|אופנוע|קטנוע|אוכל|בישול|שף|מאמן/i.test(text)) {
+    topicLabel = 'Local Pros & Wellness Services';
+    deepLink = 'https://www.wado.world/?tab=businesses';
+    draftReply = isHebrew
+      ? `היי! ממליץ לבדוק באינדקס העסקים והמטפלים של WADO, יש שם רשימה מסודרת של בעלי מקצוע מאומתים בדרום גואה ואפשר לתאם תור או ליצור קשר ישירות 👇\n${deepLink}`
+      : `Hey! Check out the WADO Community Businesses directory — there's a curated list of verified local pros, teachers, and services in South Goa where you can book or connect directly 👇\n${deepLink}`;
+  } else if (/event|workshop|kirtan|jam|ecstatic|dance|music|party|shabbat|circle|retreat|אירוע|סדנה|מעגל|קבלת שבת|מסיבה|הופעה|ג'אם|אקסטטיק/i.test(text)) {
+    topicLabel = 'Events & Workshops';
+    deepLink = 'https://www.wado.world/?tab=explore';
+    draftReply = isHebrew
+      ? `היי! כל האירועים, הסדנאות וקבלות השבת בדרום גואה מרוכזים בלוח החי של WADO לפי ימים ומיקומים 👇\n${deepLink}`
+      : `Hey! All upcoming events, workshops, and gatherings in South Goa are updated daily on WADO 👇\n${deepLink}`;
+  } else {
+    if (!/\?|פטנם|פאלולם|אגונדה|גואה|patnem|palolem|agonda|goa/i.test(text)) {
+      return null;
+    }
+    draftReply = isHebrew
+      ? `היי! מוזמן לבדוק ב-WADO — מרוכזים שם כל האירועים, הספקים והשירותים בדרום גואה במקום אחד 👇\n${deepLink}`
+      : `Hey! You might find what you're looking for on WADO — the live hub for South Goa events, stays, and local services 👇\n${deepLink}`;
+  }
+
+  const contextMsg = [
+    `🎯 *Reply Radar — High-Intent Lead*`,
+    `📍 *Group:* ${record.groupName}`,
+    `👤 *Sender:* ${record.senderName || record.senderPhone}`,
+    `🏷️ *Topic:* ${topicLabel}`,
+    `🗺️ *Area:* ${record.area}`,
+    `💬 *Query:* "${snippet}"`,
+    ``,
+    `👇 *Long-press & copy the drafted reply below to paste in the source group:*`,
+  ].join('\n');
+
+  return { contextMsg, draftReply };
+}
+
+async function analyzeAndDispatchReplyRadar(record) {
+  const hit = buildReplyRadarAlert(record);
+  if (!hit) return;
+
+  processedRadarMsgIds.add(record.id);
+  radarHitsCount++;
+  await sendOrQueueGroupAlert({
+    groupJid: WADO_REPLY_RADAR_GROUP_JID,
+    recipientName: 'Wado | Reply radar',
+    messages: [hit.contextMsg, hit.draftReply],
+  });
+}
+
+// ============================================================================
+// DISCOVERY & MODERATION ENGINE -> Routes New Supply to "Wado | Discovry & Moderation Queue"
+// ============================================================================
+function buildDiscoveryModerationAlert(record) {
+  const text = (record.text || '').trim();
+  if (text.length < 40) return null;
+
+  const fingerprint = text.toLowerCase().replace(/[^a-z0-9\u0590-\u05FF]/g, '').slice(0, 90);
+  if (!fingerprint || processedDiscoveryFingerprints.has(fingerprint)) return null;
+
+  // Skip if it's purely a question/search
+  if (buildReplyRadarAlert(record)) return null;
+
+  let supplyType = null;
+  if (
+    record.category === 'events_workshops' &&
+    /(?:workshop|retreat|kirtan|ecstatic|sound healing|ceremony|gathering|tickets|rsvp|book|pm|am|סדנה|סדנת|קבלת שבת|מעגל|הופעה|ג'אם|שיעור|מזמינים|הרשמה)/i.test(
+      text
+    )
+  ) {
+    supplyType = 'Event / Workshop';
+  } else if (
+    record.category === 'housing' &&
+    /(?:available|for rent|per month|bhk|furnished|wifi|להשכרה|פנוי מ|פנויה|וילה|דירה)/i.test(text) &&
+    !/looking for|searching for|מחפש|מחפשת/i.test(text)
+  ) {
+    supplyType = 'Stay / Villa / Rental';
+  } else if (
+    /(?:offering|sessions|1:1|massage|therapy|healing|coaching|taxi|airport transfer|homemade|catering|dm me|whatsapp|טיפולים|סשנים|מוניות|הסעות|אוכל ביתי|לתיאום)/i.test(
+      text
+    ) &&
+    (Boolean(record.contactPhone) || Boolean(record.priceInfo) || text.length >= 90)
+  ) {
+    supplyType = 'Business / Service Provider';
+  } else if (
+    record.category === 'kids_family' &&
+    /(?:camp|playgroup|class|babysitting|offering|קייטנה|חוג|סדנה לילדים|פעילות לילדים)/i.test(text) &&
+    !/looking for|מחפש|מחפשת/i.test(text)
+  ) {
+    supplyType = 'Kids & Family Activity';
+  }
+
+  if (!supplyType) return null;
+
+  processedDiscoveryFingerprints.add(fingerprint);
+  if (processedDiscoveryFingerprints.size > 500) {
+    const first = processedDiscoveryFingerprints.values().next().value;
+    if (first) processedDiscoveryFingerprints.delete(first);
+  }
+
+  const hasHe = /[\u0590-\u05FF]/.test(text);
+  const hasEn = /[a-zA-Z]{4,}/.test(text);
+  const langTag = hasHe && hasEn ? 'HE+EN' : hasHe ? 'HE (Needs EN)' : 'EN (Needs HE)';
+  const hasExtractedPhone = Boolean(record.contactPhone && record.contactPhone.length >= 8);
+  const phoneStatus = hasExtractedPhone
+    ? record.contactPhone
+    : '⚠️ No phone extracted (Manual check needed)';
+  const snippet = text.length > 380 ? text.slice(0, 380) + '...' : text;
+
+  const msg = [
+    `🌱 *New Supply Detected — Moderation Queue*`,
+    `🏷️ *Type:* ${supplyType}`,
+    `📍 *Source Group:* ${record.groupName}`,
+    `🗺️ *Area:* ${record.area}`,
+    `👤 *Sender:* ${record.senderName || record.senderPhone}`,
+    `📞 *Extracted Contact:* ${phoneStatus}`,
+    `💰 *Price:* ${record.priceInfo || 'Not specified'}`,
+    `✅ *7-Point Pre-Check:* Lang=${langTag} | Phone=${hasExtractedPhone ? 'Yes' : 'No'} | Area=${record.area !== 'South Goa' ? 'Specific' : 'Generic'}`,
+    ``,
+    `📝 *Original Post:*`,
+    snippet,
+    ``,
+    `🔗 *Review & Approve:* https://www.wado.world/?admin=1`,
+  ].join('\n');
+
+  return msg;
+}
+
+async function analyzeAndDispatchDiscovery(record) {
+  const msg = buildDiscoveryModerationAlert(record);
+  if (!msg) return;
+
+  discoveryHitsCount++;
+  await sendOrQueueGroupAlert({
+    groupJid: WADO_DISCOVERY_GROUP_JID,
+    recipientName: 'Wado | Discovry & Moderation Queue',
+    messages: [msg],
+  });
 }
 
 async function syncCommunityMessageToSheets(record) {
@@ -640,11 +905,30 @@ const server = http.createServer((req, res) => {
     return res.end(
       JSON.stringify(
         {
-          service: 'LUZ Goa Community WhatsApp Daemon',
+          service: 'WADO / LUZ Goa Community WhatsApp Daemon',
           status: 'online',
           whatsappConnection: connectionStatus,
           connectedAccount: activeUser?.id || null,
           totalMessagesCaptured,
+          stats: {
+            bookingsDispatchedCount,
+            radarHitsCount,
+            discoveryHitsCount,
+            queuedAlertsCount: pendingGroupAlerts.length,
+          },
+          rules: {
+            quietHoursIST: '22:00-08:00',
+            isCurrentlyQuietHours: isQuietHoursIST(),
+            humanInTheLoopReplyRadar: true,
+            preOnboardingProviderGuard: true,
+            excludedGroupsCount: EXCLUDED_GROUPS.size,
+          },
+          alertChannels: {
+            bookingsAndSignups: WADO_BOOKINGS_GROUP_JID,
+            replyRadar: WADO_REPLY_RADAR_GROUP_JID,
+            discoveryAndModeration: WADO_DISCOVERY_GROUP_JID,
+            legacyOperations: WADO_OPERATIONS_GROUP_JID,
+          },
           uptimeSeconds: uptimeSec,
           uptimeFormatted: `${Math.floor(uptimeSec / 3600)}h ${Math.floor((uptimeSec % 3600) / 60)}m ${uptimeSec % 60}s`,
           serverTimeIST: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' }),
@@ -740,7 +1024,10 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
-  if (req.method === 'POST' && (pathname === '/webhook/booking' || pathname === '/')) {
+  if (
+    req.method === 'POST' &&
+    (pathname === '/webhook/booking' || pathname === '/webhook/signup' || pathname === '/')
+  ) {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk.toString();
@@ -749,6 +1036,9 @@ const server = http.createServer((req, res) => {
     req.on('end', async () => {
       try {
         const payload = JSON.parse(body || '{}');
+        if (pathname === '/webhook/signup' && !payload.type) {
+          payload.type = 'signup';
+        }
         const result = await dispatchWadoBookingAlert(payload);
         res.writeHead(200, {
           'Content-Type': 'application/json',
@@ -778,13 +1068,15 @@ let reconnectAttempts = 0;
 
 async function startDaemon() {
   console.log('============================================================');
-  console.log('🌴 LUZ Goa Community WhatsApp Ingestion Daemon (Starting...)');
+  console.log('🌴 WADO / LUZ Goa Community WhatsApp Daemon (Starting...)');
   console.log('Target Groups Monitored:');
   Object.entries(TARGET_GROUPS).forEach(([jid, g]) => {
     console.log(`  - [${g.shortName}] ${g.name} (${jid})`);
   });
-  console.log(`Wado Operations Alert Group: ${WADO_OPERATIONS_GROUP_JID}`);
-  console.log('Excluded: Youth center parents (120363430775078450@g.us)');
+  console.log(`Alert Channel 1 (Bookings & Signups): ${WADO_BOOKINGS_GROUP_JID}`);
+  console.log(`Alert Channel 2 (Reply Radar):        ${WADO_REPLY_RADAR_GROUP_JID}`);
+  console.log(`Alert Channel 3 (Discovery & Mod):    ${WADO_DISCOVERY_GROUP_JID}`);
+  console.log(`Excluded Groups (${EXCLUDED_GROUPS.size}): Youth center parents + WADO ops groups`);
   console.log('============================================================');
 
   void hydrateMessagesFromSheets();
@@ -824,7 +1116,7 @@ async function startDaemon() {
       activeSock = sock;
       console.log(`\n✅ [WhatsApp Daemon Online] Connected as: ${sock.user?.id || 'LUZ Session'}`);
       console.log(`📡 Ready & actively capturing community messages 24/7...\n`);
-      void flushPendingBookingAlerts();
+      void flushPendingAlerts();
     } else if (connection === 'close') {
       activeSock = null;
       const statusCode = lastDisconnect?.error?.output?.statusCode;
