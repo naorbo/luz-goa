@@ -16,6 +16,9 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-17 | אוטומציית סנכרון חיה (`$0`) מ-`wado.world` אל Google Sheets (`scripts/generate-businesses-sync.mjs`, `scripts/build-environments.mjs`, `scripts/google-apps-script-wado-businesses-sync.gs`, `public/businesses-sync.json`):**
+  - הוטמע מחולל פיד אוטומטי בתוך תהליך ה-`build` המייצא את כל 46 העסקים, שיוך לקבוצות (`Tier 1 International`, `6 Local Featured Showcase`, `Israeli / Community Business`), סטטוס דף נחיתה ייעודי, כמות אירועים ושירותים אל `https://www.wado.world/businesses-sync.json`.
+  - נכתב סקריפט Google Apps Script מוכן להדבקה בגיליון (`1qJR40okiwHjtzP4GQkluTHfnoimFoEoxsa6-fGd48vs`) היוצר ומעדכן אוטומטית כל שעה (וגם בלחיצת כפתור מתוך תפריט `🌴 WADO Sync`) את הטאבים `Israeli & Local Businesses` ו-`WADO Live Catalog (All)`.
 - [x] **2026-11-17 | הקמת דפי נחיתה Tier 1 (9 עסקים בינלאומיים + שדרוג צ׳אנה ומור) ושדרוג Daemon הוואטסאפ (`src/data/tier1Businesses.ts`, `src/data/prodData.ts`, `scripts/luz-community-daemon.cjs`):**
   - הוקמו דפי נחיתה דו-לשוניים מלאים (`EN` + `HE`) עם תפריטי שירותים, מפות Google, אתרים ואינסטגרם, וזמינות Calendly לכל 9 עסקי Tier 1 מה-Google Sheet: **Ciarans** (פאלולם), **Simrose Resort** (עסק דגל ראשון באגונדה!), **The Palm Trees Ayurvedic Heritage**, **Kranti Yoga Tradition**, **Bhakti Kutir**, **Art Resort**, **Cuba Patnem**, **Roundcube**, ו-**Earth Yoga Village**.
   - שודרג פרופיל **צ׳אנה (`prod-biz-chana-jachnun`)** לפרופיל Tier 1 מלא (מנת ג׳חנון חמה, מארז קפוא לאפייה ביתית, מארז משפחתי לשבת + אירוע שבת מקושר) לצד פרופיל **מור (`prod-biz-mor-mindbody-coach`)** הקיים.

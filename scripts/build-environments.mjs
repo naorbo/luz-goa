@@ -16,6 +16,9 @@ function run(cmd, envOverrides = {}) {
 // 1. Strict TypeScript check
 run('npx tsc -b');
 
+// 1.5. Generate live businesses-sync.json feed for Google Sheets auto-sync
+run('node scripts/generate-businesses-sync.mjs');
+
 // 2. Build clean PROD environment into /docs (wipes out any legacy /docs/test folder)
 run('npx vite build --outDir docs --emptyOutDir', { VITE_APP_ENV: 'prod' });
 
