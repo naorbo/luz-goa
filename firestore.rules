@@ -260,6 +260,16 @@ service cloud.firestore {
       allow update, delete: if isValidEnv(env) && isAdmin();
     }
 
+    // 11. Click & Traffic Analytics — Write-only telemetry, Admin-only read
+    match /envs/{env}/analytics/{eventId} {
+      allow read: if isValidEnv(env) && isAdmin();
+      allow create: if isValidEnv(env)
+        && request.resource.data.id == eventId
+        && isSafeString(request.resource.data.eventType, 2, 80)
+        && request.resource.data.keys().size() <= 20;
+      allow update, delete: if isValidEnv(env) && isAdmin();
+    }
+
     // Default deny-all catch-all rule
     match /{document=**} {
       allow read, write: if false;

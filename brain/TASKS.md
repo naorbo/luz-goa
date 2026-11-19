@@ -16,6 +16,15 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-19 | ביקורת אנליטיקה חיה, תיקון `firestore.rules` לתיעוד קליקים ושליחת דוח תובנות ל-`Wado - operations` (`firestore.rules`):**
+  - בוצעה שליפה חיה של נתוני Production מ-Firestore ומה-Daemon ב-Render: **11 הזמנות מאושרות** (8 במרכז הנוער כולל הרשמה מהיום 19.11, 2 ב-`The Sanctuary Sauna & Ice Bath`, ו-1 בבית בינ"ה), **3 הפניות רשומות**, ו-**284 הודעות קהילה** שנוטרו ב-47 השעות האחרונות (מתוכן **20 פניות חמות ב-Reply Radar** ו-**57 פריטי היצע חדשים ב-Discovery**).
+  - **אותר ותוקן באג טלמטריה:** בקובץ `firestore.rules` הייתה חסרה הרשאת כתיבה לקולקציית `envs/{env}/analytics/{eventId}`, ולכן אנליטיקת הקליקים מהדפדפן נחסמה בענן (`analytics: 0`). נוספה הרשאת `create` מאובטחת (ו-`read` לאדמין בלבד) ונפרסה מיד ל-Firebase (`firebase deploy --only firestore:rules`).
+  - נשלח סיכום האנליטיקה, המסקנות והתובנות לקבוצת **`Wado - operations`** (`Msg ID: 3EB0361431832ED6016DD6`, תועד גם ב-Google Sheets).
+- [x] **2026-11-19 | עדכון אירוע המתנ"ס של היום (19.11) — "WHAT'S THE KNOT?!" סדנת חבלים ובנייה מעשית (`src/data/youthCenterEvents.ts`, `public/images/events/whats-the-knot-nov19.jpg`, `src/App.tsx`, `src/components/YouthCenterView.tsx`, `scripts/send-youth-volunteer-reminder.cjs`, `scripts/send-youth-reminder-via-podkids.cjs`, `public/sitemap.xml`, `src/utils/seoAndSchema.ts`):**
+  - הוטמע פוסטר האירוע החדש `public/images/events/whats-the-knot-nov19.jpg` ועודכן האירוע `yc-2026-11-19-art` ליום חמישי 19.11.2026 בשעה **16:00** (`16:00–18:30`) במתנ"ס הנוער פטנם (**Patnem Youth Center**).
+  - עודכנו הכותרות והפירוט המלא באנגלית ובעברית לפי הפוסטר: סדנה מעשית של קשירות חבלים ובניית מבנים יציבים (תיקון ושדרוג המבנה הקיים, בניית תא השירותים החדש, עבודה על שער הכניסה, והתנסות בקשר ראש טורקי ככל שהזמן יאפשר).
+  - שודרג מנגנון המיזוג ב-`App.tsx` וב-`YouthCenterView.tsx` כך שעדכון `updatedAt` ב-Seed דורס אוטומטית גרסאות ישנות מ-`localStorage` / Firestore תוך שמירה על מתנדבים ונרשמים קיימים.
+  - סונכרנו סקריפטי התזכורות (`send-youth-volunteer-reminder.cjs` ו-`send-youth-reminder-via-podkids.cjs`), רוענן `sitemap.xml` ל-`2026-11-19`, ונפרס ל-Production ב-`https://www.wado.world/?tab=youth_center`.
 - [x] **2026-11-17 | אוטומציית סנכרון חיה (`$0`) מ-`wado.world` אל Google Sheets (`scripts/generate-businesses-sync.mjs`, `scripts/build-environments.mjs`, `scripts/google-apps-script-wado-businesses-sync.gs`, `public/businesses-sync.json`):**
   - הוטמע מחולל פיד אוטומטי בתוך תהליך ה-`build` המייצא את כל 46 העסקים, שיוך לקבוצות (`Tier 1 International`, `6 Local Featured Showcase`, `Israeli / Community Business`), סטטוס דף נחיתה ייעודי, כמות אירועים ושירותים אל `https://www.wado.world/businesses-sync.json`.
   - נכתב סקריפט Google Apps Script מוכן להדבקה בגיליון (`1qJR40okiwHjtzP4GQkluTHfnoimFoEoxsa6-fGd48vs`) היוצר ומעדכן אוטומטית כל שעה (וגם בלחיצת כפתור מתוך תפריט `🌴 WADO Sync`) את הטאבים `Israeli & Local Businesses` ו-`WADO Live Catalog (All)`.
