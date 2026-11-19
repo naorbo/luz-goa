@@ -478,7 +478,19 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
     CORE_YOUTH_CENTER_EVENTS.forEach((ev) => map.set(ev.id, ev));
     customYouthEntities.forEach((ev) => {
       const existing = map.get(ev.id);
-      map.set(ev.id, existing ? { ...existing, ...ev } : ev);
+      if (!existing) {
+        map.set(ev.id, ev);
+        return;
+      }
+      const existingTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+      const evTime = ev.updatedAt ? new Date(ev.updatedAt).getTime() : 0;
+      const evVols = ev.volunteers && ev.volunteers.length > 0 ? ev.volunteers : undefined;
+      const exVols = existing.volunteers && existing.volunteers.length > 0 ? existing.volunteers : undefined;
+      if (existingTime > evTime) {
+        map.set(ev.id, { ...ev, ...existing, volunteers: evVols ?? exVols ?? [] });
+      } else {
+        map.set(ev.id, { ...existing, ...ev, volunteers: evVols ?? exVols ?? [] });
+      }
     });
     Object.values(eventOverrides).forEach((ov) => {
       const existing = map.get(ov.id);

@@ -151,9 +151,16 @@ function mergeWithSeedById<T extends { id: string }>(saved: T[], seed: T[]): T[]
       if ('phone' in cleanedItem) cleanedItem.phone = stripLegacySamplePhone(cleanedItem.phone) ?? '';
       return cleanedItem as T;
     }
+    const seedUpdatedTime = (seedItem as any).updatedAt
+      ? new Date((seedItem as any).updatedAt).getTime()
+      : 0;
+    const itemUpdatedTime = (item as any).updatedAt
+      ? new Date((item as any).updatedAt).getTime()
+      : 0;
     const isUneditedLegacy =
-      !(item as any).updatedAt &&
-      Boolean((seedItem as any).posterUrl || (seedItem as any).businessId);
+      seedUpdatedTime > itemUpdatedTime ||
+      (!(item as any).updatedAt &&
+        Boolean((seedItem as any).posterUrl || (seedItem as any).businessId));
     const mergedBase = isUneditedLegacy
       ? {
           ...item,
@@ -161,6 +168,7 @@ function mergeWithSeedById<T extends { id: string }>(saved: T[], seed: T[]): T[]
           bookedSlots: (item as any).bookedSlots || (seedItem as any).bookedSlots,
           bookedRanges: (item as any).bookedRanges || (seedItem as any).bookedRanges,
           rsvpCount: Math.max((item as any).rsvpCount || 0, (seedItem as any).rsvpCount || 0),
+          volunteers: (item as any).volunteers || (seedItem as any).volunteers,
         }
       : {
           ...seedItem,
@@ -1290,7 +1298,7 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-paper text-ink overflow-x-hidden w-full max-w-full">
+    <div className="min-h-screen flex flex-col bg-paper text-ink overflow-x-clip w-full max-w-full">
       {/* Clean Modern Header */}
       <header className="bg-plate/95 backdrop-blur-md border-b border-rule sticky top-0 z-40 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-3 flex flex-col gap-3">

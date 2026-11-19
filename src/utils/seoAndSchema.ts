@@ -47,8 +47,11 @@ export function syncSeoAndStructuredData(params: {
         break;
       case 'youth_center':
         title = isHe
-          ? `מתנ"ס קולום לנוער וילדים בדרום גואה | ${BRAND.name}`
-          : `Colomb Youth Center (Ages 11–15) — South Goa | ${BRAND.name}`;
+          ? `מתנ"ס פטנם וקולום לנוער וילדים בדרום גואה | ${BRAND.name}`
+          : `Patnem & Colomb Youth Center (Ages 11-15), South Goa | ${BRAND.name}`;
+        description = isHe
+          ? 'מתנ"ס הנוער בפטנם וקולום (גילאי 11-15): סדנאות בנייה וחבלים, יצירה, משחקי קופסה, ערבי סרטים ומפגשי נוער בדרום גואה.'
+          : 'Patnem & Colomb Community Youth Center (ages 11-15) in South Goa: hands-on ropes & building workshops, arts, movie nights, and parent-led youth activities.';
         break;
       case 'beit_bina':
         title = isHe

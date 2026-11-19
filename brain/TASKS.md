@@ -16,6 +16,9 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-19 | תיקון באג גלילה באצבע אחת בנייד (`src/base.css`, `index.html`, `src/App.tsx`):**
+  - הוחלף `overflow-x: hidden` כפול על `html` ו-`body` (ועל המעטפת הראשית ב-`App.tsx`) ב-`overflow-x: clip`, והוסרה נעילת `overscroll-behavior-y: none` שהפכה את `body` למיכל גלילה מתחרה שחסם גלילת אצבע אחת במובייל.
+  - נוסף `-webkit-overflow-scrolling: touch;` על `body`, נבנה ונפרס ל-`https://www.wado.world/`.
 - [x] **2026-11-19 | ביקורת אנליטיקה חיה, תיקון `firestore.rules` לתיעוד קליקים ושליחת דוח תובנות ל-`Wado - operations` (`firestore.rules`):**
   - בוצעה שליפה חיה של נתוני Production מ-Firestore ומה-Daemon ב-Render: **11 הזמנות מאושרות** (8 במרכז הנוער כולל הרשמה מהיום 19.11, 2 ב-`The Sanctuary Sauna & Ice Bath`, ו-1 בבית בינ"ה), **3 הפניות רשומות**, ו-**284 הודעות קהילה** שנוטרו ב-47 השעות האחרונות (מתוכן **20 פניות חמות ב-Reply Radar** ו-**57 פריטי היצע חדשים ב-Discovery**).
   - **אותר ותוקן באג טלמטריה:** בקובץ `firestore.rules` הייתה חסרה הרשאת כתיבה לקולקציית `envs/{env}/analytics/{eventId}`, ולכן אנליטיקת הקליקים מהדפדפן נחסמה בענן (`analytics: 0`). נוספה הרשאת `create` מאובטחת (ו-`read` לאדמין בלבד) ונפרסה מיד ל-Firebase (`firebase deploy --only firestore:rules`).

@@ -4,7 +4,7 @@
   <!-- Main Production Hub (WADO — What To Do) -->
   <url>
     <loc>https://www.wado.world/</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-11-19</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.wado.world/?lang=en"/>
@@ -14,7 +14,7 @@
   <!-- Community Business Directory -->
   <url>
     <loc>https://www.wado.world/?tab=businesses</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-11-19</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.wado.world/?tab=businesses&amp;lang=en"/>
@@ -24,19 +24,19 @@
   <!-- Beit BINA Hub (Workshops, Weekly Schedule & Kabbalat Shabbat) -->
   <url>
     <loc>https://www.wado.world/?tab=beit_bina</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-11-19</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.wado.world/?tab=beit_bina&amp;lang=en"/>
     <xhtml:link rel="alternate" hreflang="he" href="https://www.wado.world/?tab=beit_bina&amp;lang=he"/>
   </url>
 
-  <!-- Colomb Youth Center (Ages 11-15) -->
+  <!-- Patnem & Colomb Youth Center (Ages 11-15) -->
   <url>
     <loc>https://www.wado.world/?tab=youth_center</loc>
-    <lastmod>2026-11-16</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.wado.world/?tab=youth_center&amp;lang=en"/>
     <xhtml:link rel="alternate" hreflang="he" href="https://www.wado.world/?tab=youth_center&amp;lang=he"/>
   </url>
@@ -44,7 +44,7 @@
   <!-- Ben AI Community Assistant -->
   <url>
     <loc>https://www.wado.world/?tab=ben</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-11-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.wado.world/?tab=ben&amp;lang=en"/>
@@ -54,7 +54,7 @@
   <!-- Provider Studio (Publish Event / Home / Service) -->
   <url>
     <loc>https://www.wado.world/?tab=provider</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-11-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.wado.world/?tab=provider&amp;lang=en"/>

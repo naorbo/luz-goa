@@ -287,36 +287,50 @@ The teens are invited to kick things off with their first get-together — a mor
     startTime: '17:00',
     endTime: '18:45',
   },
-  // 9. Thursday 19/11/2026 - סדנת אומנות
+  // 9. Thursday 19/11/2026 - What's The Knot?! סדנת חבלים ובנייה מעשית
   {
     id: 'yc-2026-11-19-art',
     type: 'workshop',
-    titleHe: 'סדנת אומנות',
-    titleEn: 'Youth Art & Creative Studio',
-    descriptionHe:
-      'סדנת אומנות ויצירה מעשית: ציור, חומרים טבעיים ויצירה מקורית בהנחיית יוצרים מהקהילה.',
-    descriptionEn:
-      'Hands-on creative art studio: painting, sculpture with natural materials, and self-expression.',
-    area: 'Colomb',
-    locationDetailsHe: 'מרכז הנוער קולום (ליד שייליש)',
-    locationDetailsEn: 'Colomb Youth Center (near Shailish)',
-    hostName: 'צוות מרכז הנוער גואה',
-    hostNameEn: 'Youth Center Goa Team',
+    titleHe: 'What\'s The Knot?! | סדנת חבלים ובנייה מעשית במתנ"ס',
+    titleEn: 'What\'s The Knot?! | Hands-on Ropes & Building Workshop',
+    descriptionHe: `סדנה מעשית של קשירות חבלים ובניית מבנים יציבים במתנ"ס הנוער בפטנם (Patnem Youth Center).
+
+בואו ניישם את מה שלמדנו בשטח:
+• תיקון ושדרוג המבנה הקיים במתחם
+• בניית תא השירותים החדש
+• עבודה על שער הכניסה למתנ"ס
+• התנסות בקשר ראש טורקי (Turk's head knot) ככל שהזמן יאפשר
+
+בואו ללמוד, ליצור ולבנות יחד משהו אמיתי!`,
+    descriptionEn: `A hands-on workshop on ropes and building sturdy structures at Patnem Youth Center.
+
+Let's put what we learn into practice:
+• Repair and upgrade the existing structure
+• Build the new restroom
+• Work on the entrance gate
+• Try a Turk's head knot (if time allows)
+
+Come learn, create, and build something real together!`,
+    area: 'Patnem',
+    locationDetailsHe: 'מתנ"ס הנוער פטנם (Patnem Youth Center)',
+    locationDetailsEn: 'Patnem Youth Center',
+    hostName: 'צוות מתנ"ס הנוער פטנם',
+    hostNameEn: 'Patnem Youth Center Team',
     hostPhone: '',
     priceAmount: 0,
     priceCurrency: 'FREE',
     audience: 'youth_11_15',
     ingestionSource: 'web',
-    imageUrl:
-      'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&q=80&w=1000',
-    tags: ['אומנות', 'יצירה', 'סדנה', 'נוער'],
+    imageUrl: '/images/events/whats-the-knot-nov19.jpg',
+    tags: ['חבלים', 'בנייה', 'קשירות', 'יצירה', 'סדנה', 'נוער', 'Patnem Youth Center'],
     rsvpCount: 0,
     date: '2026-11-19',
     dayOfWeek: 4, // Thursday
     weekCycle: 'all',
     isYouthCenter: true,
-    startTime: '16:30',
-    endTime: '19:00',
+    startTime: '16:00',
+    endTime: '18:30',
+    updatedAt: '2026-11-19T11:25:00.000Z',
   },
   // 10. Saturday 21/11/2026 - הקרנת סרט
   {

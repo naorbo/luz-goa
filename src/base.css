@@ -6,8 +6,8 @@
 }
 
 html {
-  max-width: 100vw;
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow-x: clip;
   background-color: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
@@ -17,7 +17,6 @@ html {
   -webkit-tap-highlight-color: transparent;
   text-rendering: optimizeLegibility;
   scroll-behavior: smooth;
-  overscroll-behavior-y: none;
 }
 
 body {
@@ -25,8 +24,8 @@ body {
   background-color: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  overflow-x: hidden;
-  overscroll-behavior-y: none;
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
 }
 
 h1,
