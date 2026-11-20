@@ -16,6 +16,15 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-20 | ויסות והפחתת תדירות ההודעות ב-`Wado | Discovry & Moderation Queue` באמצעות מנגנון Batch Digest לצד המשך תיעוד מלא ב-Google Sheets (`scripts/luz-community-daemon.cjs`):**
+  - **הורדת רעש ותדירות בוואטסאפ:** הוחלף שיגור מיידי של כל הודעה בודדת בקבוצת ה-Discovery במנגנון אצוות חכם (`pendingDiscoveryQueue`). פריטים חדשים שנקלטים מהסקרייפר מאוגדים כעת ונשלחים במבנה מרוכז (Digest) של עד 4 פריטים או כל שעתיים (ובשעות קבועות `08:30`, `11:30`, `15:30`, `19:30 IST`), מה שמונע הצפה של עשרות התראות ביום והופך את הקבוצה למרוכזת ונוחה לבקרה.
+  - **שער איכות (Quality Gate):** הוגדרה דרישה לסיגנל מידע ממשי (טלפון שחולץ, מחיר נקוב, אזור ספציפי או פירוט מעל 95 תווים) כדי להעפיל להתראה בוואטסאפ, תוך סינון פוסטים שוליים וקצרים.
+  - **המשך תיעוד 100% מהעסקים וההודעות ב-Google Sheets:** פונקציית `syncCommunityMessageToSheets` ממשיכה לפעול ללא שינוי ומסנכרנת בזמן אמת כל הודעה וספק חדש לגיליון הרשמי (`Community_Messages` בגיליון `1Wy_m63Rrsux7XIpn_gpVPQufGWvbYKOu0YAPZzuLW6k`).
+  - **נקודת קצה לשחרור יזום ומעקב:** נוסף נתיב `GET/POST /webhook/discovery-flush` לשחרור ידני של התור לפי דרישה, ונוספו נתוני התור (`pendingDiscoveryQueueCount`, `discoveryBatchConfig`) לממשק `/health`.
+- [x] **2026-11-20 | הפקת ושליחת סיכום מודיעין קהילתי יומי באנגלית לקבוצת `Wado - operations` ואימות סנכרון ספקים ל-Google Sheets:**
+  - נשלח סיכום מקיף של כל קבוצות דרום גואה לקבוצת הוואטסאפ המורשית `Wado - operations` (`120363433315035290@g.us`, מזהה הודעה: `3EB000043C06E4A7D34F43`).
+  - הסיכום כלל התראת בטיחות ובריאות דחופה (אזהרת הקהילה מפני מרפאת "5 Elements"), אירועי סופ"ש (פסטיבל Jungle Jam בשבת), אקסטטיק דאנס ב-The Wave ו-The Mount, מודעות דיור עדכניות בקנאקונה וסדולקסם, ומידע לוגיסטי.
+  - אומת סנכרון רציף של הודעות וספקי קהילה לגיליון Google Sheets הרשמי (`Community_Messages` בגיליון `1Wy_m63Rrsux7XIpn_gpVPQufGWvbYKOu0YAPZzuLW6k`) בזמן אמת.
 - [x] **2026-11-20 | באנר Cookies, תקנון והסרת אחריות מלאה ותיבת סימון חובה בכל הרשמה (`src/components/LegalCompliance.tsx`, `src/components/BookingModal.tsx`, `src/components/CalendlySlotPicker.tsx`, `src/components/BeitBinaView.tsx`, `src/components/YouthCenterView.tsx`, `src/App.tsx`):**
   - הוטמע באנר אישור Cookies (`CookieConsentBanner`) השומר את בחירת המשתמש ב-`localStorage` (`אישור הכל` / `הכרחיים בלבד`) ומקשר לתקנון המלא.
   - נכתב תקנון והסרת אחריות דו-לשוני מלא (`TermsDisclaimerModal`) המבהיר במפורש כי **הפלטפורמה אינה אחראית על טיב השירות, בטיחותו או זמינותו**, וכי בכל מקרה של תקלה, נזק או בעיה — **ספק השירותים העצמאי אחראי לכך בלבד ולא הפלטפורמה**, כולל קישור קבוע בפוטר האתר.

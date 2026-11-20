@@ -54,6 +54,14 @@ const processedBookingRefs = new Set();
 const processedRadarMsgIds = new Set();
 const processedDiscoveryFingerprints = new Set();
 
+// Discovery & Moderation Batching Queue (Throttles WhatsApp alerts while Sheets records 100% of messages)
+const pendingDiscoveryQueue = [];
+const DISCOVERY_BATCH_MAX_ITEMS = parseInt(process.env.DISCOVERY_BATCH_MAX_ITEMS || '4', 10);
+const DISCOVERY_BATCH_MAX_WAIT_MS =
+  parseInt(process.env.DISCOVERY_BATCH_MAX_WAIT_MINUTES || '120', 10) * 60 * 1000; // 2 hours default
+let lastDiscoveryFlushTime = Date.now();
+let lastDiscoveryScheduledSlot = '';
+
 const GAS_WEBHOOK_URL =
   process.env.LUZ_GAS_WEBHOOK_URL ||
   'https://script.google.com/macros/s/AKfycbwGwt1q-aWG9CWNrCqDNBx2NG3w_cKQhNFTTxJ2XmIlHGNIh_aK2xM6jDIjq9Yj2LGp/exec';
@@ -808,15 +816,17 @@ async function analyzeAndDispatchReplyRadar(record) {
 
 // ============================================================================
 // DISCOVERY & MODERATION ENGINE -> Routes New Supply to "Wado | Discovry & Moderation Queue"
+// Throttled & batched to prevent group noise, while Google Sheets logs 100% of messages
 // ============================================================================
-function buildDiscoveryModerationAlert(record) {
+function extractDiscoveryItem(record) {
   const text = (record.text || '').trim();
-  if (text.length < 40) return null;
+  // Filter out very short or empty noise
+  if (text.length < 50) return null;
 
   const fingerprint = text.toLowerCase().replace(/[^a-z0-9\u0590-\u05FF]/g, '').slice(0, 90);
   if (!fingerprint || processedDiscoveryFingerprints.has(fingerprint)) return null;
 
-  // Skip if it's purely a question/search
+  // Skip if it's purely a question/search (handled by Reply Radar)
   if (buildReplyRadarAlert(record)) return null;
 
   let supplyType = null;
@@ -856,44 +866,127 @@ function buildDiscoveryModerationAlert(record) {
     if (first) processedDiscoveryFingerprints.delete(first);
   }
 
+  // Quality filter for WhatsApp notification: require actionable signal (Phone OR Price OR Specific Location OR detailed text)
+  const hasExtractedPhone = Boolean(record.contactPhone && record.contactPhone.length >= 8);
+  const hasPrice = Boolean(record.priceInfo && record.priceInfo.length > 0);
+  const hasSpecificArea = record.area && record.area !== 'South Goa';
+  const isActionable = hasExtractedPhone || hasPrice || hasSpecificArea || text.length >= 95;
+
+  if (!isActionable) {
+    // Logged in Google Sheets as normal, but omitted from WhatsApp group to prevent spam
+    return null;
+  }
+
   const hasHe = /[\u0590-\u05FF]/.test(text);
   const hasEn = /[a-zA-Z]{4,}/.test(text);
-  const langTag = hasHe && hasEn ? 'HE+EN' : hasHe ? 'HE (Needs EN)' : 'EN (Needs HE)';
-  const hasExtractedPhone = Boolean(record.contactPhone && record.contactPhone.length >= 8);
+  const langTag = hasHe && hasEn ? 'HE+EN' : hasHe ? 'HE' : 'EN';
   const phoneStatus = hasExtractedPhone
     ? record.contactPhone
-    : '⚠️ No phone extracted (Manual check needed)';
-  const snippet = text.length > 380 ? text.slice(0, 380) + '...' : text;
+    : 'No phone in text (Direct reply via group)';
+  const snippet = text.length > 240 ? text.slice(0, 240) + '...' : text;
 
-  const msg = [
-    `🌱 *New Supply Detected — Moderation Queue*`,
-    `🏷️ *Type:* ${supplyType}`,
-    `📍 *Source Group:* ${record.groupName}`,
-    `🗺️ *Area:* ${record.area}`,
-    `👤 *Sender:* ${record.senderName || record.senderPhone}`,
-    `📞 *Extracted Contact:* ${phoneStatus}`,
-    `💰 *Price:* ${record.priceInfo || 'Not specified'}`,
-    `✅ *7-Point Pre-Check:* Lang=${langTag} | Phone=${hasExtractedPhone ? 'Yes' : 'No'} | Area=${record.area !== 'South Goa' ? 'Specific' : 'Generic'}`,
-    ``,
-    `📝 *Original Post:*`,
+  return {
+    id: record.id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    supplyType,
+    groupName: record.groupName,
+    area: record.area || 'South Goa',
+    sender: record.senderName || record.senderPhone || 'Unknown',
+    phoneStatus,
+    priceInfo: record.priceInfo || 'Not specified',
+    langTag,
     snippet,
-    ``,
-    `🔗 *Review & Approve:* https://www.wado.world/?admin=1`,
-  ].join('\n');
-
-  return msg;
+    timeStr: record.timeStr || '',
+  };
 }
 
-async function analyzeAndDispatchDiscovery(record) {
-  const msg = buildDiscoveryModerationAlert(record);
-  if (!msg) return;
+async function flushDiscoveryQueue(reason = 'batch') {
+  if (pendingDiscoveryQueue.length === 0) return { ok: true, count: 0 };
+  if (isQuietHoursIST()) {
+    console.log(
+      `[Discovery Queue] Quiet hours active (22:00-08:00 IST), keeping ${pendingDiscoveryQueue.length} items buffered.`
+    );
+    return { ok: false, error: 'quiet_hours', count: pendingDiscoveryQueue.length };
+  }
 
-  discoveryHitsCount++;
+  const itemsToFlush = pendingDiscoveryQueue.splice(0, pendingDiscoveryQueue.length);
+  lastDiscoveryFlushTime = Date.now();
+
+  // If single item, send clean concise card
+  if (itemsToFlush.length === 1) {
+    const it = itemsToFlush[0];
+    const msg = [
+      `🌱 *New Supply Detected — Moderation Queue*`,
+      `🏷️ *Type:* ${it.supplyType}`,
+      `📍 *Source Group:* ${it.groupName}`,
+      `🗺️ *Area:* ${it.area}`,
+      `👤 *Sender:* ${it.sender}`,
+      `📞 *Contact:* ${it.phoneStatus}`,
+      `💰 *Price:* ${it.priceInfo}`,
+      ``,
+      `📝 *Original Post:*`,
+      it.snippet,
+      ``,
+      `🔗 *Review & Approve in WADO Admin:* https://www.wado.world/?admin=1`,
+    ].join('\n');
+
+    await sendOrQueueGroupAlert({
+      groupJid: WADO_DISCOVERY_GROUP_JID,
+      recipientName: 'Wado | Discovry & Moderation Queue',
+      messages: [msg],
+    });
+    console.log(`[Discovery Queue] Sent single discovery alert (reason: ${reason})`);
+    return { ok: true, count: 1 };
+  }
+
+  // If multiple items, send unified digest to eliminate notification flooding
+  const digestLines = [
+    `🌱 *WADO Discovery — New Supply Digest (${itemsToFlush.length} items)*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+  ];
+
+  itemsToFlush.forEach((it, idx) => {
+    digestLines.push(
+      `${idx + 1}️⃣ *${it.supplyType}* | 📍 ${it.area}`,
+      `👤 *Sender:* ${it.sender}`,
+      `📞 *Contact:* ${it.phoneStatus} | 💰 *Price:* ${it.priceInfo}`,
+      `📝 *Post:* "${it.snippet}"`,
+      `────────────────────`
+    );
+  });
+
+  digestLines.push(
+    `📋 *All community listings are documented in Google Sheets.*`,
+    `🔗 *Review & Approve in WADO Admin:* https://www.wado.world/?admin=1`
+  );
+
+  const digestMsg = digestLines.join('\n');
+
   await sendOrQueueGroupAlert({
     groupJid: WADO_DISCOVERY_GROUP_JID,
     recipientName: 'Wado | Discovry & Moderation Queue',
-    messages: [msg],
+    messages: [digestMsg],
   });
+
+  console.log(
+    `[Discovery Queue] Flushed ${itemsToFlush.length} items to Wado Discovery group (reason: ${reason})`
+  );
+  return { ok: true, count: itemsToFlush.length };
+}
+
+async function analyzeAndDispatchDiscovery(record) {
+  const item = extractDiscoveryItem(record);
+  if (!item) return;
+
+  discoveryHitsCount++;
+  pendingDiscoveryQueue.push(item);
+  console.log(
+    `[Discovery Queue] Queued new supply: ${item.supplyType} (${item.area}). Buffer: ${pendingDiscoveryQueue.length}/${DISCOVERY_BATCH_MAX_ITEMS}`
+  );
+
+  // If buffer reached threshold and outside quiet hours, flush immediately
+  if (pendingDiscoveryQueue.length >= DISCOVERY_BATCH_MAX_ITEMS && !isQuietHoursIST()) {
+    await flushDiscoveryQueue('threshold_reached');
+  }
 }
 
 async function syncCommunityMessageToSheets(record) {
@@ -1003,6 +1096,15 @@ const server = http.createServer((req, res) => {
             radarHitsCount,
             discoveryHitsCount,
             queuedAlertsCount: pendingGroupAlerts.length,
+            pendingDiscoveryQueueCount: pendingDiscoveryQueue.length,
+          },
+          discoveryBatchConfig: {
+            batchMaxItems: DISCOVERY_BATCH_MAX_ITEMS,
+            maxWaitMinutes: Math.round(DISCOVERY_BATCH_MAX_WAIT_MS / 60000),
+            pendingCount: pendingDiscoveryQueue.length,
+            lastFlushIST: new Date(lastDiscoveryFlushTime).toLocaleTimeString('en-GB', {
+              timeZone: 'Asia/Kolkata',
+            }),
           },
           rules: {
             quietHoursIST: '22:00-08:00',
@@ -1170,6 +1272,28 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (
+    (req.method === 'POST' || req.method === 'GET') &&
+    pathname === '/webhook/discovery-flush'
+  ) {
+    flushDiscoveryQueue('manual_trigger')
+      .then((resData) => {
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(JSON.stringify(resData));
+      })
+      .catch((err) => {
+        res.writeHead(500, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      });
+    return;
+  }
+
   res.writeHead(404, { 'Content-Type': 'text/plain' });
   res.end('Not Found');
 });
@@ -1247,7 +1371,7 @@ async function dispatchDailyDigestToOps(targetDateStr) {
   };
 }
 
-// Auto-trigger Daily Digest to WADO Ops at 18:30 IST (never to community groups)
+// Auto-trigger Scheduled Tasks (Ops Daily Digest + Discovery Queue Flush)
 setInterval(() => {
   const nowIstDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const nowIstTime = new Date().toLocaleTimeString('en-GB', {
@@ -1256,9 +1380,33 @@ setInterval(() => {
     minute: '2-digit',
     hourCycle: 'h23',
   });
+
+  // 1. Daily Digest to WADO Ops at 18:30 IST (never to community groups)
   if (nowIstTime === '18:30' && lastDigestDateSent !== nowIstDate) {
     lastDigestDateSent = nowIstDate;
     void dispatchDailyDigestToOps(nowIstDate);
+  }
+
+  // 2. Scheduled Discovery Batches (08:30 morning flush, 11:30, 15:30, 19:30 IST)
+  const scheduledDiscoveryTimes = ['08:30', '11:30', '15:30', '19:30'];
+  const currentSlotKey = `${nowIstDate}_${nowIstTime}`;
+  if (
+    scheduledDiscoveryTimes.includes(nowIstTime) &&
+    lastDiscoveryScheduledSlot !== currentSlotKey &&
+    pendingDiscoveryQueue.length > 0 &&
+    !isQuietHoursIST()
+  ) {
+    lastDiscoveryScheduledSlot = currentSlotKey;
+    void flushDiscoveryQueue(`scheduled_${nowIstTime}`);
+  }
+
+  // 3. Max Wait Timeout: flush if items have been waiting >= DISCOVERY_BATCH_MAX_WAIT_MS
+  if (
+    pendingDiscoveryQueue.length > 0 &&
+    Date.now() - lastDiscoveryFlushTime >= DISCOVERY_BATCH_MAX_WAIT_MS &&
+    !isQuietHoursIST()
+  ) {
+    void flushDiscoveryQueue('max_wait_timeout');
   }
 }, 45 * 1000);
 
