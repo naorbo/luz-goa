@@ -21,6 +21,7 @@ import {
 } from '../utils/availabilityEngine';
 import { buildGoogleCalendarUrl, downloadIcsFile } from '../utils/calendarAndParser';
 import { BRAND } from '../config/brand';
+import { TermsConsentCheckbox } from './LegalCompliance';
 
 interface CalendlySlotPickerProps {
   lang: Language;
@@ -127,6 +128,7 @@ export const CalendlySlotPicker: React.FC<CalendlySlotPickerProps> = ({
   const [customerName, setCustomerName] = useState(defaultUserName);
   const [customerPhone, setCustomerPhone] = useState(defaultUserPhone);
   const [notes, setNotes] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [confirmedState, setConfirmedState] = useState<{
     date: string;
     slot: string;
@@ -164,7 +166,7 @@ export const CalendlySlotPicker: React.FC<CalendlySlotPickerProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentDay || !selectedSlot || !customerName.trim() || !customerPhone.trim()) return;
+    if (!acceptedTerms || !currentDay || !selectedSlot || !customerName.trim() || !customerPhone.trim()) return;
     const slotObj = currentDay.slots.find((s) => s.time === selectedSlot);
     if (!slotObj || !slotObj.available) return;
 
@@ -470,9 +472,16 @@ export const CalendlySlotPicker: React.FC<CalendlySlotPickerProps> = ({
             className="w-full rounded-xl border border-sand-300 bg-white px-3 py-2 text-xs text-canopy-950"
           />
 
+          <TermsConsentCheckbox
+            checked={acceptedTerms}
+            onChange={setAcceptedTerms}
+            lang={lang}
+          />
+
           <button
             type="submit"
-            className="w-full hallmark-btn-primary !py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm"
+            disabled={!acceptedTerms}
+            className="w-full hallmark-btn-primary !py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm disabled:opacity-40"
           >
             <UserCheck className="w-4 h-4" />
             <span>

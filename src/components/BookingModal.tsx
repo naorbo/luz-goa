@@ -19,6 +19,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { shareLuzEvent } from '../utils/shareUtils';
+import { TermsConsentCheckbox } from './LegalCompliance';
 import {
   LuzEntity,
   BookingRecord,
@@ -98,6 +99,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [customerName, setCustomerName] = useState(defaultUserName);
   const [customerPhone, setCustomerPhone] = useState(defaultUserPhone);
   const [participantsCount, setParticipantsCount] = useState(1);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [selectedDate, setSelectedDate] = useState(
     () => firstOpenDay?.date || entity.date || getTodayIstDateStr()
   );
@@ -270,6 +272,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) return;
     if (entity.type === 'rental' && rentalCalculation.conflict) return;
     if (supportsSlotBooking && bookedForDate.includes(selectedSlot)) return;
 
@@ -938,6 +941,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </div>
               </div>
 
+              <TermsConsentCheckbox
+                checked={acceptedTerms}
+                onChange={setAcceptedTerms}
+                lang={lang}
+              />
+
               {/* SUBMIT FOOTER */}
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-3">
                 <button
@@ -950,6 +959,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <button
                   type="submit"
                   disabled={
+                    !acceptedTerms ||
                     (entity.type === 'rental' && !!rentalCalculation.conflict) ||
                     (entity.type === 'service' && bookedForDate.includes(selectedSlot))
                   }

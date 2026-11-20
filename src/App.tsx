@@ -35,6 +35,10 @@ import {
   clearStoredClickAnalytics,
 } from './utils/clickAnalytics';
 import {
+  CookieConsentBanner,
+  TermsDisclaimerModal,
+} from './components/LegalCompliance';
+import {
   detectInitialEnvironment,
   getStorageKeys,
   updateUrlForEnvironment,
@@ -309,6 +313,7 @@ export function App() {
   );
   const [adminAuthError, setAdminAuthError] = useState<string>('');
   const [adminSigningIn, setAdminSigningIn] = useState<boolean>(false);
+  const [showTermsModal, setShowTermsModal] = useState<boolean>(false);
 
   const { env: appEnv, entities, businesses, bookings, families, referrals, analytics, userProfile } = store;
 
@@ -1730,6 +1735,16 @@ export function App() {
 
             <span className="text-rule">|</span>
 
+            <button
+              type="button"
+              onClick={() => setShowTermsModal(true)}
+              className="hover:text-ink transition-colors underline"
+            >
+              {isHe ? 'תקנון והסרת אחריות' : 'Terms & Disclaimer'}
+            </button>
+
+            <span className="text-rule">|</span>
+
             {isAdminAuthenticated ? (
               <span className="inline-flex items-center gap-1.5 text-ink font-semibold">
                 <ShieldCheck className="w-3.5 h-3.5 text-accent" />
@@ -1843,6 +1858,17 @@ export function App() {
         onConfirmBooking={handleConfirmBooking}
         onTrackReferral={handleTrackReferral}
         onTrackClick={handleTrackClick}
+      />
+
+      {/* Cookie Consent Banner & Terms / Liability Waiver Modal */}
+      <CookieConsentBanner
+        lang={lang}
+        onOpenTerms={() => setShowTermsModal(true)}
+      />
+      <TermsDisclaimerModal
+        lang={lang}
+        isOpen={showTermsModal}
+        onClose={() => setShowTermsModal(false)}
       />
     </div>
   );

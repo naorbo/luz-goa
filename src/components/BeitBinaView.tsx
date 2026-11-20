@@ -50,6 +50,7 @@ import {
   LEGACY_BEIT_BINA_EVENT_IDS,
 } from '../data/beitBinaEvents';
 import { BRAND } from '../config/brand';
+import { TermsConsentCheckbox } from './LegalCompliance';
 
 export interface BeitBinaRegistration {
   id: string;
@@ -220,6 +221,7 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
 
   const [viewMode, setViewMode] = useState<'weekly_board' | 'cards' | 'gate' | 'sheets'>('weekly_board');
   const [selectedEventForReg, setSelectedEventForReg] = useState<LuzEntity | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPosterModal, setShowPosterModal] = useState<boolean>(false);
 
   // Gate / Attendance Check-In state
@@ -540,7 +542,7 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
   // Submit in-site registration -> saves locally + syncs to dedicated Beit BINA Google Sheet (Master Tab + Auto Event Tab)
   const handleSubmitRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEventForReg || !participantName.trim()) return;
+    if (!acceptedTerms || !selectedEventForReg || !participantName.trim()) return;
 
     const scheduleHe = formatScheduleHe(selectedEventForReg);
     const tabName = buildEventSheetTabName(selectedEventForReg);
@@ -2246,10 +2248,16 @@ export const BeitBinaView: React.FC<BeitBinaViewProps> = ({
                   />
                 </div>
 
+                <TermsConsentCheckbox
+                  checked={acceptedTerms}
+                  onChange={setAcceptedTerms}
+                  lang={lang}
+                />
+
                 <button
                   type="submit"
-                  disabled={syncingSheet}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#4A1942] hover:bg-[#3B1238] text-white font-bold text-sm shadow-md transition-all disabled:opacity-50"
+                  disabled={!acceptedTerms || syncingSheet}
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#4A1942] hover:bg-[#3B1238] text-white font-bold text-sm shadow-md transition-all disabled:opacity-40"
                 >
                   <UserCheck className="w-4 h-4" />
                   <span>

@@ -16,6 +16,11 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-20 | באנר Cookies, תקנון והסרת אחריות מלאה ותיבת סימון חובה בכל הרשמה (`src/components/LegalCompliance.tsx`, `src/components/BookingModal.tsx`, `src/components/CalendlySlotPicker.tsx`, `src/components/BeitBinaView.tsx`, `src/components/YouthCenterView.tsx`, `src/App.tsx`):**
+  - הוטמע באנר אישור Cookies (`CookieConsentBanner`) השומר את בחירת המשתמש ב-`localStorage` (`אישור הכל` / `הכרחיים בלבד`) ומקשר לתקנון המלא.
+  - נכתב תקנון והסרת אחריות דו-לשוני מלא (`TermsDisclaimerModal`) המבהיר במפורש כי **הפלטפורמה אינה אחראית על טיב השירות, בטיחותו או זמינותו**, וכי בכל מקרה של תקלה, נזק או בעיה — **ספק השירותים העצמאי אחראי לכך בלבד ולא הפלטפורמה**, כולל קישור קבוע בפוטר האתר.
+  - הוטמעה תיבת סימון חובה (`TermsConsentCheckbox` — סימון `V`) בכל 4 מסלולי ההרשמה וההזמנה באתר (`BookingModal`, `CalendlySlotPicker`, `BeitBinaView`, `YouthCenterView`), החוסמת שליחת טופס עד לאישור התקנון.
+  - נבנה ונפרס בהצלחה ל-Firebase Hosting (`https://www.wado.world/`).
 - [x] **2026-11-19 | תיקון באג גלילה באצבע אחת בנייד (`src/base.css`, `index.html`, `src/App.tsx`):**
   - הוחלף `overflow-x: hidden` כפול על `html` ו-`body` (ועל המעטפת הראשית ב-`App.tsx`) ב-`overflow-x: clip`, והוסרה נעילת `overscroll-behavior-y: none` שהפכה את `body` למיכל גלילה מתחרה שחסם גלילת אצבע אחת במובייל.
   - נוסף `-webkit-overflow-scrolling: touch;` על `body`, נבנה ונפרס ל-`https://www.wado.world/`.

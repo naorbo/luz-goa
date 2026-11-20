@@ -55,6 +55,7 @@ import { shareLuzEvent } from '../utils/shareUtils';
 import { DEFAULT_GLOBAL_WEBHOOK_OR_GAS_URL } from '../config/notifications';
 import { CORE_YOUTH_CENTER_EVENTS } from '../data/youthCenterEvents';
 import { BRAND } from '../config/brand';
+import { TermsConsentCheckbox } from './LegalCompliance';
 
 export interface YouthCenterEventRegistration {
   id: string;
@@ -147,6 +148,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
 
   const [viewMode, setViewMode] = useState<'cards' | 'calendar' | 'gate'>('calendar');
   const [selectedEventForReg, setSelectedEventForReg] = useState<LuzEntity | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [filterEventId, setFilterEventId] = useState<string>('all');
   const [selectedDate, setSelectedDate] = useState<string | 'all'>('all');
 
@@ -877,7 +879,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
 
   const handleSubmitEventRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEventForReg) return;
+    if (!acceptedTerms || !selectedEventForReg) return;
 
     const scheduleLabel = formatEventSchedule(selectedEventForReg);
     const scheduleLabelEn = formatEventScheduleEn(selectedEventForReg);
@@ -3165,10 +3167,16 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
                   />
                 </div>
 
+                <TermsConsentCheckbox
+                  checked={acceptedTerms}
+                  onChange={setAcceptedTerms}
+                  lang={lang}
+                />
+
                 <button
                   type="submit"
-                  disabled={syncingSheet}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-accent hover:bg-accent/90 text-white font-semibold text-sm shadow-md hover:shadow-lg active:scale-[0.97] disabled:opacity-50 transition-all min-h-[48px]"
+                  disabled={!acceptedTerms || syncingSheet}
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-accent hover:bg-accent/90 text-white font-semibold text-sm shadow-md hover:shadow-lg active:scale-[0.97] disabled:opacity-40 transition-all min-h-[48px]"
                 >
                   <UserCheck className="w-4 h-4 shrink-0" />
                   <span>
