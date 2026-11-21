@@ -234,6 +234,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [copiedReportId, setCopiedReportId] = useState<string | null>(null);
   const [ownerEmailDrafts, setOwnerEmailDrafts] = useState<Record<string, string>>({});
   const [savedOwnerBizId, setSavedOwnerBizId] = useState<string | null>(null);
+  const [copiedOnboardingBizId, setCopiedOnboardingBizId] = useState<string | null>(null);
 
   const providerActivityEvents = useMemo(() => {
     return analytics.filter((e) => String(e.eventType || '').startsWith('provider_'));
@@ -1783,11 +1784,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
         )}
 
-        {/* SUBTAB 4: HOST & PROVIDER ACTIVITY + OWNER EMAIL ASSIGNMENT */}
+        {/* SUBTAB 4: HOST & PROVIDER ACTIVITY + OWNER EMAIL ASSIGNMENT & ONBOARDING */}
         {analyticsSubTab === 'host_activity' && (
           <div className="space-y-6">
             {/* Provider Activity KPI Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200">
+                <div className="text-[11px] font-semibold text-teal-800">
+                  {isHe ? 'שותפים מאומתים (Onboarded)' : 'Onboarded Partners'}
+                </div>
+                <div className="text-2xl font-bold text-teal-950 tabular-nums mt-0.5">
+                  {businesses.filter((b) => b.onboardingStatus === 'active_partner').length}
+                  <span className="text-xs font-normal text-teal-700"> / {businesses.length}</span>
+                </div>
+              </div>
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
                 <div className="text-[11px] font-semibold text-emerald-700">
                   {isHe ? 'התחברויות ספקים' : 'Host Logins'}
@@ -1821,50 +1831,170 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
               <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200">
                 <div className="text-[11px] font-semibold text-sky-800">
-                  {isHe ? 'עדכוני זמינות ושיוך מייל' : 'Availability & Owner Updates'}
+                  {isHe ? 'עדכוני זמינות וסטטוס' : 'Availability & Status Updates'}
                 </div>
                 <div className="text-2xl font-bold text-sky-950 tabular-nums mt-0.5">
                   {
                     providerActivityEvents.filter(
                       (e) =>
                         e.eventType === 'provider_availability_update' ||
-                        e.eventType === 'provider_owner_email_assigned'
+                        e.eventType === 'provider_owner_email_assigned' ||
+                        e.eventType === 'provider_onboarding_status_change'
                     ).length
                   }
                 </div>
               </div>
             </div>
 
-            {/* Business Owner Google Email Assignment */}
+            {/* Business Owner Google Email Assignment & Onboarding Status Control */}
             {onUpdateBusiness && (
               <div className="space-y-2.5">
-                <h4 className="font-bold text-sm text-canopy-900">
-                  {isHe
-                    ? 'שיוך מייל Google לכל עסק (רק בעל המייל המשויך יוכל לערוך את העסק ואירועיו)'
-                    : 'Assign Authorized Google Owner Email per Business'}
-                </h4>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-sm text-canopy-900">
+                      {isHe
+                        ? 'ניהול Onboarding, סטטוס שותף ושיוך מייל Google לכל עסק'
+                        : 'Provider Onboarding Status & Authorized Google Owner Email'}
+                    </h4>
+                    <p className="text-xs text-canopy-600">
+                      {isHe
+                        ? 'ספק בסטטוס Pre-Onboarded לא יקבל הודעות אוטומטיות מהבוט. ברגע שהספק מאשר או מתחבר לראשונה עם המייל שלו — הסטטוס הופך ל-Active Partner.'
+                        : 'Pre-Onboarded businesses never receive unsolicited bot messages. Once a business confirms or logs in with their linked Google email, they become an Active Partner.'}
+                    </p>
+                  </div>
+                </div>
                 <div className="divide-y divide-sand-200 border border-sand-200 rounded-xl bg-white">
                   {businesses.map((biz) => {
                     const draftVal =
                       ownerEmailDrafts[biz.id] !== undefined
                         ? ownerEmailDrafts[biz.id]
                         : biz.ownerEmail || '';
+                    const status = biz.onboardingStatus || 'pre_onboarded';
+                    const latestBizEvent = providerActivityEvents.find(
+                      (e) =>
+                        e.targetId === biz.id &&
+                        (e.eventType === 'provider_login_success' ||
+                          e.eventType === 'provider_event_create' ||
+                          e.eventType === 'provider_event_edit' ||
+                          e.eventType === 'provider_availability_update')
+                    );
+                    const lastActiveIso = latestBizEvent?.timestamp || biz.lastProviderLoginAt;
+
+                    const buildOnboardingInviteText = () => {
+                      const profileUrl = `https://www.wado.world/?tab=businesses&biz=${biz.id}`;
+                      const studioUrl = `https://www.wado.world/?add_for_biz=${biz.id}`;
+                      return [
+                        `🌴 *Welcome to WADO (${biz.area}, South Goa) — Partner Onboarding Guide* ✨`,
+                        ``,
+                        `Hi ${biz.ownerNameEn || biz.businessNameEn}!`,
+                        `We're excited to welcome *${biz.businessNameEn}* to *WADO* (https://www.wado.world) — the community & wellness discovery platform for South Goa.`,
+                        ``,
+                        `We have already set up your live digital profile, weekly schedule, and booking calendar for you:`,
+                        `👉 *Your Live Profile:* ${profileUrl}`,
+                        ``,
+                        `🔐 *How to Claim & Manage Your Profile (1-Minute Onboarding):*`,
+                        `1️⃣ Share your Google email (Gmail) with us so we link it as the verified *Business Owner* of your page.`,
+                        `2️⃣ Open your profile or go directly to your *Host Studio*:`,
+                        `${studioUrl}`,
+                        `3️⃣ Click *"Sign in with Google (Business Owner)"* using your linked Gmail.`,
+                        ``,
+                        `✅ *What You Can Do Anytime in Your Host Studio:*`,
+                        `• Edit your existing classes, workshops, prices, and descriptions`,
+                        `• Add new upcoming events or special sessions`,
+                        `• Customize your booking calendar availability & time slots`,
+                        `• Receive direct WhatsApp booking notifications tagged with *#WADO-XXXX*`,
+                        ``,
+                        `If you ever want to pause your calendar or update anything, you have 100% control in one click — or just message our operations team anytime! 🙏`,
+                      ].join('\n');
+                    };
+
                     return (
                       <div
                         key={biz.id}
-                        className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                        className="p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
                       >
-                        <div className="min-w-0">
-                          <div className="font-bold text-canopy-900 truncate">
-                            {isHe ? biz.businessNameHe : biz.businessNameEn}
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-canopy-900 truncate">
+                              {isHe ? biz.businessNameHe : biz.businessNameEn}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                status === 'active_partner'
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                  : status === 'paused'
+                                  ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                                  : 'bg-amber-100 text-amber-800 border border-amber-300'
+                              }`}
+                            >
+                              {status === 'active_partner'
+                                ? isHe
+                                  ? '🟢 שותף פעיל (Onboarded)'
+                                  : '🟢 Active Partner'
+                                : status === 'paused'
+                                ? isHe
+                                  ? '⏸️ מושהה (Paused)'
+                                  : '⏸️ Paused'
+                                : isHe
+                                ? '🟡 טרם אומת (Pre-Onboarded)'
+                                : '🟡 Pre-Onboarded (Demo)'}
+                            </span>
                           </div>
-                          <div className="text-[11px] text-canopy-600">
-                            {biz.ownerNameEn} · {biz.area} ·{' '}
+                          <div className="text-[11px] text-canopy-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>
+                              {biz.ownerNameEn} · {biz.area}
+                            </span>
+                            <span>·</span>
                             <span className="font-mono text-canopy-500">{biz.id}</span>
+                            <span>·</span>
+                            {lastActiveIso ? (
+                              <span className="text-emerald-700 font-semibold">
+                                {isHe ? 'פעילות אחרונה:' : 'Last host activity:'}{' '}
+                                {new Date(lastActiveIso).toLocaleString(isHe ? 'he-IL' : 'en-GB', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            ) : (
+                              <span className="text-canopy-500 italic">
+                                {isHe ? 'טרם התחבר/ה' : 'No host login yet'}
+                              </span>
+                            )}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <select
+                            value={status}
+                            onChange={(e) => {
+                              const nextStatus = e.target.value as
+                                | 'pre_onboarded'
+                                | 'active_partner'
+                                | 'paused';
+                              onUpdateBusiness({
+                                ...biz,
+                                onboardingStatus: nextStatus,
+                                onboardedAt:
+                                  nextStatus === 'active_partner'
+                                    ? biz.onboardedAt || new Date().toISOString()
+                                    : biz.onboardedAt,
+                              });
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-sand-300 bg-sand-50 text-xs font-semibold text-canopy-900 focus:outline-none focus:border-accent"
+                          >
+                            <option value="pre_onboarded">
+                              {isHe ? '🟡 Pre-Onboarded (דמו)' : '🟡 Pre-Onboarded (Demo)'}
+                            </option>
+                            <option value="active_partner">
+                              {isHe ? '🟢 Active Partner (פעיל)' : '🟢 Active Partner (Onboarded)'}
+                            </option>
+                            <option value="paused">
+                              {isHe ? '⏸️ Paused (מושהה)' : '⏸️ Paused / Inactive'}
+                            </option>
+                          </select>
+
                           <input
                             type="email"
                             value={draftVal}
@@ -1872,7 +2002,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               setOwnerEmailDrafts((prev) => ({ ...prev, [biz.id]: e.target.value }))
                             }
                             placeholder="owner@gmail.com"
-                            className="px-3 py-1.5 rounded-lg border border-sand-300 bg-sand-50 text-xs font-mono w-56 focus:outline-none focus:border-accent"
+                            className="px-3 py-1.5 rounded-lg border border-sand-300 bg-sand-50 text-xs font-mono w-48 sm:w-52 focus:outline-none focus:border-accent"
                           />
                           <button
                             type="button"
@@ -1893,6 +2023,32 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               : isHe
                               ? 'שמירה'
                               : 'Save'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(buildOnboardingInviteText());
+                              setCopiedOnboardingBizId(biz.id);
+                              setTimeout(() => setCopiedOnboardingBizId(null), 2500);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-sand-300 bg-sand-50 hover:bg-sand-100 text-canopy-800 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                            title={
+                              isHe
+                                ? 'העתקת הודעת Onboarding באנגלית לשליחה לבעל העסק'
+                                : 'Copy English Onboarding Invite for this business'
+                            }
+                          >
+                            {copiedOnboardingBizId === biz.id ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                <span>{isHe ? 'הועתק!' : 'Copied!'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>{isHe ? 'הודעת Onboarding' : 'Onboarding Msg'}</span>
+                              </>
+                            )}
                           </button>
                         </div>
                       </div>

@@ -394,8 +394,12 @@ export async function dispatchLeadReferralAlerts(
     event.actionType === 'event_rsvp' ||
     event.actionType === 'rental_booking';
 
+  const isProviderOnboarded = Boolean(event.providerOnboarded);
+
   const providerWaNote = sanitizedProviderPhone
-    ? `📱 Provider WhatsApp: ${sanitizedProviderPhone} (Pre-onboarding — manual coordination)`
+    ? isProviderOnboarded
+      ? `✅ Onboarded Partner WhatsApp: ${sanitizedProviderPhone}`
+      : `📱 Provider WhatsApp: ${sanitizedProviderPhone} (Pre-onboarding — manual coordination)`
     : `⚠️ אין לספק וואטסאפ רשמי במערכת (No official WhatsApp on file)`;
 
   const baseSummary = event.serviceOrDateSummary || '';
@@ -417,11 +421,10 @@ export async function dispatchLeadReferralAlerts(
       nameHe: event.providerNameHe,
       nameEn: event.providerNameEn,
       ownerOrHost: event.ownerOrHostName,
-      // Pre-onboarding: keep provider.phone empty for the bot webhook so no unsolicited
-      // WhatsApp message is ever sent to the provider before onboarding
-      phone: '',
+      // Only expose direct provider phone to the bot if the provider has completed onboarding
+      phone: isProviderOnboarded ? sanitizedProviderPhone : '',
       displayPhone: sanitizedProviderPhone,
-      onboarded: false,
+      onboarded: isProviderOnboarded,
       categoryOrType: event.providerCategoryOrType,
       area: event.area,
       contactLang: event.providerContactLang,

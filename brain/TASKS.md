@@ -16,6 +16,11 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-21 | מנגנון ניהול סטטוס Onboarding לספקים בדף האדמין (`Pre-Onboarded` / `Active Partner` / `Paused`), מעקב פעילות אחרונה וכפתור העתקת הודעת Onboarding מותאמת אישית (`src/types/luz.ts`, `src/components/AdminView.tsx`, `src/App.tsx`, `src/utils/referralAndAlerts.ts`):**
+  - הוספת שדות `onboardingStatus` (`pre_onboarded` | `active_partner` | `paused`), `onboardedAt` ו-`lastProviderLoginAt` ל-`CommunityBusiness`.
+  - בטאב **`פעילות ספקים ושיוך מיילים`** ב-`AdminView` נוספו: תגית ובורר סטטוס לכל עסק, תצוגת חותמת זמן של הפעילות/התחברות האחרונה של הספק, כרטיס KPI של מספר השותפים המאומתים, וכפתור **`הודעת Onboarding`** המעתיק בלחיצה אחת מדריך הצטרפות באנגלית מותאם אישית לעסק (כולל קישור לדף העסק ול-Host Studio).
+  - שדרוג אוטומטי: ברגע שבעל עסק מתחבר לראשונה (באמצעות Google Sign-In או קוד העסק שלו), המערכת מעדכנת אוטומטית את `lastProviderLoginAt` ומעבירה את הסטטוס שלו מ-`pre_onboarded` ל-`active_partner`.
+  - חיבור לצינור ההתראות (`referralAndAlerts.ts`): רק ספק בסטטוס `active_partner` מסומן כ-`onboarded: true` מול הבוט.
 - [x] **2026-11-20 | ויסות והפחתת תדירות ההודעות ב-`Wado | Discovry & Moderation Queue` באמצעות מנגנון Batch Digest לצד המשך תיעוד מלא ב-Google Sheets (`scripts/luz-community-daemon.cjs`):**
   - **הורדת רעש ותדירות בוואטסאפ:** הוחלף שיגור מיידי של כל הודעה בודדת בקבוצת ה-Discovery במנגנון אצוות חכם (`pendingDiscoveryQueue`). פריטים חדשים שנקלטים מהסקרייפר מאוגדים כעת ונשלחים במבנה מרוכז (Digest) של עד 4 פריטים או כל שעתיים (ובשעות קבועות `08:30`, `11:30`, `15:30`, `19:30 IST`), מה שמונע הצפה של עשרות התראות ביום והופך את הקבוצה למרוכזת ונוחה לבקרה.
   - **שער איכות (Quality Gate):** הוגדרה דרישה לסיגנל מידע ממשי (טלפון שחולץ, מחיר נקוב, אזור ספציפי או פירוט מעל 95 תווים) כדי להעפיל להתראה בוואטסאפ, תוך סינון פוסטים שוליים וקצרים.

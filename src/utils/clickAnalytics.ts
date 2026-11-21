@@ -49,6 +49,7 @@ export type AnalyticsEventType =
   | 'provider_event_delete'
   | 'provider_availability_update'
   | 'provider_owner_email_assigned'
+  | 'provider_onboarding_status_change'
   | string;
 
 export interface ClickAnalyticsEvent {

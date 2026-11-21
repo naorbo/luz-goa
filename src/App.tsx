@@ -614,6 +614,21 @@ export function App() {
       setPendingAuthBusinessId(null);
       setProviderPasscodeError('');
       setProviderPasscodeInput('');
+      const nowIso = new Date().toISOString();
+      const updatedTargetBiz: CommunityBusiness = {
+        ...targetBiz,
+        lastProviderLoginAt: nowIso,
+        onboardingStatus:
+          !targetBiz.onboardingStatus || targetBiz.onboardingStatus === 'pre_onboarded'
+            ? 'active_partner'
+            : targetBiz.onboardingStatus,
+        onboardedAt: targetBiz.onboardedAt || nowIso,
+      };
+      setStore((prev) => ({
+        ...prev,
+        businesses: prev.businesses.map((b) => (b.id === updatedTargetBiz.id ? updatedTargetBiz : b)),
+      }));
+      void saveDocumentToFirestore(appEnv, 'businesses', updatedTargetBiz);
       handleTrackClick({
         eventType: 'provider_login_success',
         targetType: 'business',
@@ -673,6 +688,23 @@ export function App() {
       setAuthorizedBusinessIdState(matchedBiz.id);
       setPendingAuthBusinessId(null);
       setProviderPasscodeError('');
+      const nowIso = new Date().toISOString();
+      const updatedMatchedBiz: CommunityBusiness = {
+        ...matchedBiz,
+        lastProviderLoginAt: nowIso,
+        onboardingStatus:
+          !matchedBiz.onboardingStatus || matchedBiz.onboardingStatus === 'pre_onboarded'
+            ? 'active_partner'
+            : matchedBiz.onboardingStatus,
+        onboardedAt: matchedBiz.onboardedAt || nowIso,
+      };
+      setStore((prev) => ({
+        ...prev,
+        businesses: prev.businesses.map((b) =>
+          b.id === updatedMatchedBiz.id ? updatedMatchedBiz : b
+        ),
+      }));
+      void saveDocumentToFirestore(appEnv, 'businesses', updatedMatchedBiz);
       handleTrackClick({
         eventType: 'provider_login_success',
         targetType: 'business',
@@ -988,6 +1020,7 @@ export function App() {
       providerNameEn: matchedBiz?.businessNameEn || newBk.entityTitleEn,
       ownerOrHostName: matchedBiz?.ownerNameEn || matchedBiz?.ownerNameHe || 'Business Owner',
       providerPhone: validProviderPhone,
+      providerOnboarded: matchedBiz?.onboardingStatus === 'active_partner',
       providerCategoryOrType: matchedBiz?.category || 'business',
       area: matchedBiz?.area || 'Colomb',
       providerContactLang: 'en',
@@ -1019,8 +1052,15 @@ export function App() {
     void saveDocumentToFirestore(appEnv, 'businesses', sanitizedBiz);
 
     const ownerEmailChanged = (prevBiz?.ownerEmail || '') !== (sanitizedBiz.ownerEmail || '');
+    const onboardingStatusChanged =
+      (prevBiz?.onboardingStatus || 'pre_onboarded') !==
+      (sanitizedBiz.onboardingStatus || 'pre_onboarded');
     handleTrackClick({
-      eventType: ownerEmailChanged ? 'provider_owner_email_assigned' : 'provider_availability_update',
+      eventType: onboardingStatusChanged
+        ? 'provider_onboarding_status_change'
+        : ownerEmailChanged
+        ? 'provider_owner_email_assigned'
+        : 'provider_availability_update',
       targetType: 'business',
       targetId: sanitizedBiz.id,
       targetTitleHe: sanitizedBiz.businessNameHe,
@@ -1029,6 +1069,7 @@ export function App() {
       area: sanitizedBiz.area,
       metadata: {
         ownerEmail: sanitizedBiz.ownerEmail || '',
+        onboardingStatus: sanitizedBiz.onboardingStatus || 'pre_onboarded',
         actorEmail: adminEmail || '',
       },
     });

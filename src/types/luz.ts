@@ -68,6 +68,8 @@ export interface BusinessServiceOffer {
   availability?: AvailabilityConfig;
 }
 
+export type BusinessOnboardingStatus = 'pre_onboarded' | 'active_partner' | 'paused';
+
 export interface CommunityBusiness {
   id: string;
   category: BusinessCategory;
@@ -78,6 +80,9 @@ export interface CommunityBusiness {
   ownerNameHe: string;
   ownerNameEn: string;
   ownerEmail?: string;
+  onboardingStatus?: BusinessOnboardingStatus;
+  onboardedAt?: string;
+  lastProviderLoginAt?: string;
   bioHe: string;
   bioEn: string;
   area: GoaArea;
@@ -244,6 +249,7 @@ export interface LeadReferralEvent {
   providerNameEn: string;
   ownerOrHostName: string;
   providerPhone: string;
+  providerOnboarded?: boolean;
   providerCategoryOrType: string;
   area: GoaArea;
   providerContactLang: Language;
