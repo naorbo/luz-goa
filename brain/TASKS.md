@@ -16,6 +16,8 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-22 | שינוי נראות מאגר ה-GitHub לציבורי (`naorbo/luz-goa` -> PUBLIC):**
+  - מאגר ה-Git הרשמי `https://github.com/naorbo/luz-goa` הוגדר כציבורי (`PUBLIC`) כדי לאפשר פריסה חלקה וחיבור ישיר של שירותים (כגון Render / שרתי ענן) ללא צורך בהרשאות OAuth מורכבות של מאגר פרטי.
 - [x] **2026-11-21 | מנגנון ניהול סטטוס Onboarding לספקים בדף האדמין (`Pre-Onboarded` / `Active Partner` / `Paused`), מעקב פעילות אחרונה וכפתור העתקת הודעת Onboarding מותאמת אישית (`src/types/luz.ts`, `src/components/AdminView.tsx`, `src/App.tsx`, `src/utils/referralAndAlerts.ts`):**
   - הוספת שדות `onboardingStatus` (`pre_onboarded` | `active_partner` | `paused`), `onboardedAt` ו-`lastProviderLoginAt` ל-`CommunityBusiness`.
   - בטאב **`פעילות ספקים ושיוך מיילים`** ב-`AdminView` נוספו: תגית ובורר סטטוס לכל עסק, תצוגת חותמת זמן של הפעילות/התחברות האחרונה של הספק, כרטיס KPI של מספר השותפים המאומתים, וכפתור **`הודעת Onboarding`** המעתיק בלחיצה אחת מדריך הצטרפות באנגלית מותאם אישית לעסק (כולל קישור לדף העסק ול-Host Studio).
