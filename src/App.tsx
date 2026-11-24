@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Sparkles,
   KeyRound,
+  Home,
 } from 'lucide-react';
 import {
   LuzEntity,
@@ -107,6 +108,7 @@ import { PricingView } from './components/PricingView';
 
 type ActiveTab =
   | 'explore'
+  | 'homes'
   | 'businesses'
   | 'pricing'
   | 'ben'
@@ -273,6 +275,7 @@ export function App() {
         tab === 'youth_center' ||
         tab === 'beit_bina' ||
         tab === 'businesses' ||
+        tab === 'homes' ||
         tab === 'pricing' ||
         tab === 'explore' ||
         tab === 'events_admin' ||
@@ -282,6 +285,7 @@ export function App() {
       if (params.get('edit_event') || params.get('edit') || params.get('add_for_biz'))
         return 'events_admin';
       if (params.get('biz') || params.get('business') || window.location.hash.startsWith('#biz')) return 'businesses';
+      if (window.location.hash === '#homes' || window.location.hash === '#rentals') return 'homes';
       if (params.get('bina_gate') || window.location.hash === '#beit-bina' || window.location.hash === '#bina')
         return 'beit_bina';
       if (params.get('gate') || params.get('checkin')) return 'youth_center';
@@ -1268,6 +1272,13 @@ export function App() {
     }
   };
 
+  const scheduleEntitiesCount = entities.filter(
+    (e) => !e.isYouthCenter && !e.id.startsWith('yc-') && e.type !== 'rental'
+  ).length;
+  const homeEntitiesCount = entities.filter(
+    (e) => !e.isYouthCenter && !e.id.startsWith('yc-') && e.type === 'rental'
+  ).length;
+
   const navTabs: Array<{
     id: ActiveTab;
     labelHe: string;
@@ -1277,10 +1288,17 @@ export function App() {
   }> = [
     {
       id: 'explore',
-      labelHe: 'לוח אירועים ובתים',
-      labelEn: 'Schedule & Homes',
+      labelHe: 'לוח אירועים',
+      labelEn: 'Schedule',
       icon: Calendar,
-      badge: entities.length,
+      badge: scheduleEntitiesCount,
+    },
+    {
+      id: 'homes',
+      labelHe: 'בתים להשכרה',
+      labelEn: 'Homes',
+      icon: Home,
+      badge: homeEntitiesCount,
     },
     {
       id: 'businesses',
@@ -1524,12 +1542,14 @@ export function App() {
             lang={lang}
             appEnv={isSuperAdmin ? appEnv : 'prod'}
             isAdmin={isSuperAdmin}
+            mode="schedule"
             userProfile={userProfile}
             onSelectEntity={(ent) => setSelectedEntity(ent)}
             onOpenBenBot={() => setActiveTab('ben')}
             onSwitchToTest={() => handleSwitchEnvironment('test')}
             onGoToProvider={() => setActiveTab('provider')}
             onGoToBusinesses={() => setActiveTab('businesses')}
+            onGoToHomes={() => setActiveTab('homes')}
             onNavigateToYouthEvent={(eventId) => {
               setActiveTab('youth_center');
               setInitialYouthEventId(eventId);
@@ -1538,6 +1558,24 @@ export function App() {
               setActiveTab('beit_bina');
               setInitialBeitBinaEventId(eventId);
             }}
+            onTrackClick={handleTrackClick}
+          />
+        )}
+
+        {activeTab === 'homes' && (
+          <ExploreView
+            entities={entities}
+            lang={lang}
+            appEnv={isSuperAdmin ? appEnv : 'prod'}
+            isAdmin={isSuperAdmin}
+            mode="homes"
+            userProfile={userProfile}
+            onSelectEntity={(ent) => setSelectedEntity(ent)}
+            onOpenBenBot={() => setActiveTab('ben')}
+            onSwitchToTest={() => handleSwitchEnvironment('test')}
+            onGoToProvider={() => setActiveTab('provider')}
+            onGoToBusinesses={() => setActiveTab('businesses')}
+            onGoToHomes={() => setActiveTab('homes')}
             onTrackClick={handleTrackClick}
           />
         )}

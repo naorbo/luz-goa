@@ -39,12 +39,14 @@ interface ExploreViewProps {
   lang: Language;
   appEnv: AppEnvironment;
   isAdmin?: boolean;
+  mode?: 'schedule' | 'homes';
   userProfile: UserProfile;
   onSelectEntity: (entity: LuzEntity) => void;
   onOpenBenBot: () => void;
   onSwitchToTest: () => void;
   onGoToProvider: () => void;
   onGoToBusinesses: () => void;
+  onGoToHomes?: () => void;
   onNavigateToYouthEvent?: (eventId: string) => void;
   onNavigateToBeitBinaEvent?: (eventId: string) => void;
   onTrackClick?: (
@@ -62,10 +64,12 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   lang,
   appEnv,
   isAdmin = false,
+  mode = 'schedule',
   onSelectEntity,
   onOpenBenBot,
   onGoToProvider,
   onGoToBusinesses,
+  onGoToHomes,
   onNavigateToYouthEvent,
   onNavigateToBeitBinaEvent,
   onTrackClick,
@@ -139,13 +143,22 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
 
   const filteredEntities = useMemo(() => {
     return entities.filter((item) => {
+      // Youth Center Goa has its own dedicated tab and should never appear in the main Schedule or Homes feeds
+      if (item.isYouthCenter || item.id.startsWith('yc-')) return false;
+
+      if (mode === 'homes') {
+        if (item.type !== 'rental') return false;
+      } else {
+        if (item.type === 'rental') return false;
+      }
+
       if (!showPastDates) {
         if (item.date && item.date < todayIstDateStr) return false;
         if (item.type === 'rental' && item.availableTo && item.availableTo < todayIstDateStr) {
           return false;
         }
       }
-      if (selectedType !== 'all') {
+      if (mode === 'schedule' && selectedType !== 'all') {
         if (selectedType === 'service') {
           if (item.type !== 'service' && item.type !== 'workshop') return false;
         } else if (item.type !== selectedType) {
@@ -168,7 +181,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       }
       return true;
     });
-  }, [entities, selectedType, selectedArea, searchQuery, showPastDates, todayIstDateStr]);
+  }, [entities, mode, selectedType, selectedArea, searchQuery, showPastDates, todayIstDateStr]);
 
   // Helper to resolve which day(s) of week (0..6) an event/workshop/service occurs on
   const getEntityDaysOfWeek = (item: LuzEntity): number[] => {
@@ -289,7 +302,6 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
     { id: 'all', labelHe: 'הכל', labelEn: 'All', icon: LayoutGrid },
     { id: 'event', labelHe: 'אירועים ומפגשים', labelEn: 'Events', icon: Calendar },
     { id: 'service', labelHe: 'סדנאות ויוגה', labelEn: 'Workshops & Yoga', icon: Compass },
-    { id: 'rental', labelHe: 'בתים להשכרה', labelEn: 'Homes for Rent', icon: Home },
   ];
 
   const areas: Array<{ id: GoaArea | 'all'; labelHe: string; labelEn: string }> = [
@@ -305,89 +317,133 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* Clean Modern Hero with 3 Visual Goa Category Cards */}
-      <ScrollCraftHero
-        lang={lang}
-        onSelectCategory={(type) => setSelectedType(type)}
-        onScrollToCatalog={handleScrollToCatalog}
-        onOpenBenBot={onOpenBenBot}
-        showBenBot={appEnv === 'test'}
-        totalEntities={entities.length}
-      />
+      {mode === 'homes' ? (
+        <section
+          aria-label={isHe ? 'בתים ווילות להשכרה בדרום גואה' : 'Homes & Villas for Rent in South Goa'}
+          className="hallmark-well-gold p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-paper-2 text-xs font-semibold text-ink-2">
+              <Home className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span>
+                {isHe
+                  ? 'דרום גואה · פטנם, פאלולם, קולום ואגונדה'
+                  : 'South Goa · Patnem, Palolem, Colomb & Agonda'}
+              </span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink leading-tight">
+              {isHe ? 'בתים ווילות להשכרה בדרום גואה' : 'Homes & Villas for Rent'}
+            </h1>
+            <p className="text-sm sm:text-base text-ink-2">
+              {isHe
+                ? 'בתים מאומתים ישירות מבעלי הנכסים — עם מידע על סיב אופטי (WiFi), גיבוי חשמל ויצירת קשר ישירה בוואטסאפ.'
+                : 'Verified homes directly from local hosts — with fiber WiFi, power backup info, and direct WhatsApp contact.'}
+            </p>
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onGoToProvider}
+              className="hallmark-btn-primary text-sm shrink-0"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>{isHe ? 'הוספת בית להשכרה' : 'List a Home'}</span>
+            </button>
+          )}
+        </section>
+      ) : (
+        /* Clean Modern Hero with 3 Visual Goa Category Cards */
+        <ScrollCraftHero
+          lang={lang}
+          onSelectCategory={(type) => setSelectedType(type)}
+          onScrollToCatalog={handleScrollToCatalog}
+          onGoToHomes={onGoToHomes}
+          onOpenBenBot={onOpenBenBot}
+          showBenBot={appEnv === 'test'}
+          totalEntities={entities.length}
+        />
+      )}
 
       {/* Simple, Non-Technical Filter Bar + Cards/Calendar Toggle */}
       <section
         ref={catalogSectionRef}
-        aria-label={isHe ? 'סינון אירועים ובתים' : 'Filter Listings'}
+        aria-label={
+          mode === 'homes'
+            ? isHe
+              ? 'סינון בתים להשכרה'
+              : 'Filter Homes'
+            : isHe
+              ? 'סינון אירועים'
+              : 'Filter Schedule'
+        }
         className="hallmark-plate p-5 sm:p-6 space-y-4"
       >
         {/* Row 1: Big Category Buttons + View Switcher (Cards vs Calendar) */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {categoryTabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = selectedType === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedType(tab.id);
-                    if (tab.id === 'rental' && displayMode === 'calendar') {
-                      setDisplayMode('cards');
-                    }
-                  }}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold transition-all ${
-                    active
-                      ? 'bg-ink text-paper shadow-sm'
-                      : 'bg-paper-2 text-ink hover:bg-paper-3'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{isHe ? tab.labelHe : tab.labelEn}</span>
-                </button>
-              );
-            })}
-          </div>
+        {mode === 'schedule' && (
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {categoryTabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = selectedType === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedType(tab.id);
+                    }}
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold transition-all ${
+                      active
+                        ? 'bg-ink text-paper shadow-sm'
+                        : 'bg-paper-2 text-ink hover:bg-paper-3'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{isHe ? tab.labelHe : tab.labelEn}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Cards vs Calendar View Switcher */}
-          <div
-            className="inline-flex items-center bg-paper-2 p-1 rounded-full border border-rule self-start lg:self-auto"
-            role="group"
-            aria-label={isHe ? 'בחירת תצוגה' : 'Display mode'}
-          >
-            <button
-              type="button"
-              onClick={() => setDisplayMode('cards')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all ${
-                displayMode === 'cards'
-                  ? 'bg-ink text-paper shadow-sm'
-                  : 'text-ink-2 hover:text-ink'
-              }`}
+            {/* Cards vs Calendar View Switcher */}
+            <div
+              className="inline-flex items-center bg-paper-2 p-1 rounded-full border border-rule self-start lg:self-auto"
+              role="group"
+              aria-label={isHe ? 'בחירת תצוגה' : 'Display mode'}
             >
-              <LayoutGrid className="w-4 h-4" />
-              <span>{isHe ? 'כרטיסים' : 'Cards'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDisplayMode('calendar');
-                if (selectedType === 'rental') setSelectedType('all');
-              }}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all ${
-                displayMode === 'calendar'
-                  ? 'bg-accent text-white shadow-sm'
-                  : 'text-ink-2 hover:text-ink'
-              }`}
-            >
-              <CalendarDays className="w-4 h-4" />
-              <span>{isHe ? 'לוח שנה כרונולוגי' : 'Calendar View'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setDisplayMode('cards')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all ${
+                  displayMode === 'cards'
+                    ? 'bg-ink text-paper shadow-sm'
+                    : 'text-ink-2 hover:text-ink'
+                }`}
+              >
+                <LayoutGrid className="w-4 h-4" />
+                <span>{isHe ? 'כרטיסים' : 'Cards'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDisplayMode('calendar');
+                  if (selectedType === 'rental') setSelectedType('all');
+                }}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all ${
+                  displayMode === 'calendar'
+                    ? 'bg-accent text-white shadow-sm'
+                    : 'text-ink-2 hover:text-ink'
+                }`}
+              >
+                <CalendarDays className="w-4 h-4" />
+                <span>{isHe ? 'לוח שנה כרונולוגי' : 'Calendar View'}</span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Row 2: Beach Filter Pills + Search Input */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-3 border-t border-rule">
+        <div className={`flex flex-col md:flex-row md:items-center justify-between gap-3 ${mode === 'schedule' ? 'pt-3 border-t border-rule' : ''}`}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-muted me-1">
               {isHe ? 'חוף:' : 'Beach:'}
@@ -427,7 +483,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       {/* =====================================================================
           MODE A: CHRONOLOGICAL CALENDAR VIEW
          ===================================================================== */}
-      {displayMode === 'calendar' ? (
+      {displayMode === 'calendar' && mode === 'schedule' ? (
         <section className="space-y-6 w-full max-w-full min-w-0" aria-label={isHe ? 'לוח שנה כרונולוגי' : 'Chronological Calendar'}>
           {/* Date Selector Strip */}
           <div className="hallmark-plate p-4 sm:p-5 space-y-4 w-full max-w-full min-w-0 overflow-hidden">

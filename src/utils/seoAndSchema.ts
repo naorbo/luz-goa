@@ -46,6 +46,14 @@ export function syncSeoAndStructuredData(params: {
     description = entDesc.slice(0, 160);
   } else {
     switch (activeTab) {
+      case 'homes':
+        title = isHe
+          ? `בתים ווילות להשכרה בדרום גואה | ${BRAND.name}`
+          : `Homes & Villas for Rent in South Goa | ${BRAND.name}`;
+        description = isHe
+          ? 'בתים ווילות מאומתים להשכרה בפטנם, פאלולם, קולום ואגונדה — עם סיב אופטי (WiFi), גיבוי חשמל ויצירת קשר ישירה בוואטסאפ.'
+          : 'Verified homes and villas for rent in Patnem, Palolem, Colomb & Agonda with fiber WiFi, power backup, and direct host WhatsApp contact.';
+        break;
       case 'businesses':
         title = isHe
           ? `אינדקס בעלי עסקים ומטפלים בדרום גואה | ${BRAND.name}`

@@ -13,6 +13,7 @@ interface ScrollCraftHeroProps {
   lang: Language;
   onSelectCategory: (type: EntityType | 'all') => void;
   onScrollToCatalog: () => void;
+  onGoToHomes?: () => void;
   onOpenBenBot?: () => void;
   showBenBot?: boolean;
   totalEntities: number;
@@ -23,6 +24,7 @@ export const ScrollCraftHero: React.FC<ScrollCraftHeroProps> = ({
   lang,
   onSelectCategory,
   onScrollToCatalog,
+  onGoToHomes,
   onOpenBenBot,
   showBenBot = false,
 }) => {
@@ -112,7 +114,7 @@ export const ScrollCraftHero: React.FC<ScrollCraftHeroProps> = ({
               onClick={onScrollToCatalog}
               className="hallmark-btn-primary text-sm sm:text-base"
             >
-              <span>{isHe ? 'לכל האירועים והבתים' : 'View All Listings'}</span>
+              <span>{isHe ? 'ללוח האירועים' : 'View Schedule'}</span>
               <ArrowDown className="w-4 h-4" />
             </button>
 
@@ -138,6 +140,10 @@ export const ScrollCraftHero: React.FC<ScrollCraftHeroProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => {
+                  if (cat.id === 'rental' && onGoToHomes) {
+                    onGoToHomes();
+                    return;
+                  }
                   onSelectCategory(cat.id);
                   onScrollToCatalog();
                 }}
