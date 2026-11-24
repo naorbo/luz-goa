@@ -1967,6 +1967,29 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
                           <select
+                            value={biz.planTier || 'free'}
+                            onChange={(e) => {
+                              const nextPlan = e.target.value as 'free' | 'pro' | 'venue';
+                              onUpdateBusiness({
+                                ...biz,
+                                planTier: nextPlan,
+                              });
+                            }}
+                            title={isHe ? 'חבילת תמחור' : 'Billing Plan Tier'}
+                            className="px-2.5 py-1.5 rounded-lg border border-sand-300 bg-white text-xs font-bold text-canopy-900 focus:outline-none focus:border-accent"
+                          >
+                            <option value="free">
+                              {isHe ? '🆓 Free (5 אירועים)' : '🆓 Free (5/mo)'}
+                            </option>
+                            <option value="pro">
+                              {isHe ? '⚡ Pro (₹999 · 20/ח׳)' : '⚡ Pro (₹999 · 20/mo)'}
+                            </option>
+                            <option value="venue">
+                              {isHe ? '👑 Venue (₹2,499 · ללא הגבלה)' : '👑 Venue (₹2,499 · Unlim)'}
+                            </option>
+                          </select>
+
+                          <select
                             value={status}
                             onChange={(e) => {
                               const nextStatus = e.target.value as

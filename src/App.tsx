@@ -103,10 +103,12 @@ import { BeitBinaView } from './components/BeitBinaView';
 import { AdminView } from './components/AdminView';
 import { EventsManagerView } from './components/EventsManagerView';
 import { BookingModal } from './components/BookingModal';
+import { PricingView } from './components/PricingView';
 
 type ActiveTab =
   | 'explore'
   | 'businesses'
+  | 'pricing'
   | 'ben'
   | 'youth_center'
   | 'beit_bina'
@@ -271,6 +273,7 @@ export function App() {
         tab === 'youth_center' ||
         tab === 'beit_bina' ||
         tab === 'businesses' ||
+        tab === 'pricing' ||
         tab === 'explore' ||
         tab === 'events_admin' ||
         tab === 'provider'
@@ -326,12 +329,22 @@ export function App() {
 
   // Dynamic SEO Meta Tags & Schema.org JSON-LD Structured Data
   useEffect(() => {
+    const bizIdFromUrl =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('biz') ||
+          new URLSearchParams(window.location.search).get('business')
+        : null;
+    const activeBiz = bizIdFromUrl
+      ? businesses.find((b) => b.id === bizIdFromUrl) || null
+      : null;
+
     syncSeoAndStructuredData({
       activeTab,
       lang,
       entities,
       businesses,
       selectedEntity,
+      selectedBusiness: activeBiz,
     });
   }, [activeTab, lang, entities, businesses, selectedEntity]);
 
@@ -1330,6 +1343,12 @@ export function App() {
             icon: KeyRound,
           },
         ]),
+    {
+      id: 'pricing' as ActiveTab,
+      labelHe: 'תמחור ופרסום',
+      labelEn: 'Pricing',
+      icon: Sparkles,
+    },
     ...(isSuperAdmin
       ? [
           {
@@ -1706,11 +1725,13 @@ export function App() {
                 setInitialNewEntityPreset(null);
               }}
               authorizedBusinessId={authorizedBusinessId}
+              authorizedBusiness={businesses.find((b) => b.id === authorizedBusinessId) || null}
               authorizedBusinessName={(() => {
                 const matched = businesses.find((b) => b.id === authorizedBusinessId);
                 return matched ? (isHe ? matched.businessNameHe : matched.businessNameEn) : undefined;
               })()}
               isSuperAdmin={isSuperAdmin}
+              onOpenPricing={() => setActiveTab('pricing')}
               onLockHostSession={() => {
                 setAuthorizedBusinessId(null);
                 setAuthorizedBusinessIdState(null);
@@ -1725,6 +1746,13 @@ export function App() {
             onAddEntity={(newEnt) => {
               handleAddEntity(newEnt);
             }}
+          />
+        )}
+
+        {activeTab === 'pricing' && (
+          <PricingView
+            lang={lang}
+            onNavigateToProvider={() => setActiveTab('events_admin')}
           />
         )}
 

@@ -20,8 +20,9 @@ export function syncSeoAndStructuredData(params: {
   entities: LuzEntity[];
   businesses: CommunityBusiness[];
   selectedEntity?: LuzEntity | null;
+  selectedBusiness?: CommunityBusiness | null;
 }) {
-  const { activeTab, lang, entities, businesses, selectedEntity } = params;
+  const { activeTab, lang, entities, businesses, selectedEntity, selectedBusiness } = params;
   const isHe = lang === 'he';
 
   // 1. Dynamic Title & Description per View or Selected Modal
@@ -33,7 +34,12 @@ export function syncSeoAndStructuredData(params: {
     ? 'כל מה שקורה בקולום, פטנם, פאלולם ואגונדה: לוח אירועים שבועי, מתנ"ס נוער, מטפלים ובעלי עסקים מאומתים ובתים להשכרה עם סיבים אופטיים.'
     : 'Everything happening across Colomb, Patnem, Palolem & Agonda: verified events, 4-day Youth Center, trusted local therapists & businesses, and homes with fiber WiFi.';
 
-  if (selectedEntity) {
+  if (selectedBusiness) {
+    const bizName = isHe ? selectedBusiness.businessNameHe : selectedBusiness.businessNameEn;
+    const bizBio = isHe ? selectedBusiness.bioHe : selectedBusiness.bioEn;
+    title = `${bizName} (${selectedBusiness.area}) | ${BRAND.name}`;
+    description = bizBio.slice(0, 160);
+  } else if (selectedEntity) {
     const entTitle = isHe ? selectedEntity.titleHe : selectedEntity.titleEn;
     const entDesc = isHe ? selectedEntity.descriptionHe : selectedEntity.descriptionEn;
     title = `${entTitle} (${selectedEntity.area}) | ${BRAND.name}`;
@@ -44,6 +50,14 @@ export function syncSeoAndStructuredData(params: {
         title = isHe
           ? `אינדקס בעלי עסקים ומטפלים בדרום גואה | ${BRAND.name}`
           : `Verified Local Businesses & Therapists in South Goa | ${BRAND.name}`;
+        break;
+      case 'pricing':
+        title = isHe
+          ? `תמחור ופרסום עסקים (₹1,000 הקמת דף + חבילות אירועים) | ${BRAND.name}`
+          : `Partner Pricing & Business Landing Pages | ${BRAND.name}`;
+        description = isHe
+          ? 'הקמת דף נחיתה עסקי דו-לשוני ב-WADO ב-₹1,000 חד-פעמי (0% עמלה) + עד 5 אירועים בחודש חינם ב-Freemium וחבילות Pro/Venue.'
+          : 'Launch a bilingual WADO Business Landing Page for ₹1,000 one-time (0% commission) + 5 free events/month Freemium & Pro/Venue plans.';
         break;
       case 'youth_center':
         title = isHe
@@ -79,11 +93,15 @@ export function syncSeoAndStructuredData(params: {
   setMetaContent('property', 'og:title', title);
   setMetaContent('property', 'og:description', description);
 
-  const canonicalUrl =
-    activeTab && activeTab !== 'events'
+  const canonicalUrl = selectedBusiness
+    ? `${BRAND.canonicalUrl}/?tab=businesses&biz=${encodeURIComponent(selectedBusiness.id)}`
+    : activeTab && activeTab !== 'events'
       ? `${BRAND.canonicalUrl}/?tab=${encodeURIComponent(activeTab)}`
       : `${BRAND.canonicalUrl}/`;
   setMetaContent('property', 'og:url', canonicalUrl);
+  if (selectedBusiness?.imageUrl) {
+    setMetaContent('property', 'og:image', selectedBusiness.imageUrl);
+  }
   const canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
   if (canonicalEl) {
     canonicalEl.href = canonicalUrl;
@@ -172,15 +190,28 @@ export function syncSeoAndStructuredData(params: {
     });
 
   // Community Businesses -> schema.org/LocalBusiness
-  businesses.slice(0, 25).forEach((biz) => {
+  businesses.slice(0, 50).forEach((biz) => {
     const coords = AREA_COORDS[biz.area] || AREA_COORDS.Colomb;
+    const sameAs = [biz.websiteUrl, biz.instagramHandle ? `https://instagram.com/${biz.instagramHandle.replace(/^@/, '')}` : ''].filter(Boolean);
     graph.push({
       '@type': 'LocalBusiness',
       '@id': `${BRAND.canonicalUrl}/#biz-${biz.id}`,
+      url: `${BRAND.canonicalUrl}/?tab=businesses&biz=${encodeURIComponent(biz.id)}`,
       name: isHe ? biz.businessNameHe : biz.businessNameEn,
       description: isHe ? biz.bioHe : biz.bioEn,
       image: biz.imageUrl,
-      telephone: biz.phone,
+      telephone: biz.phone || undefined,
+      ...(sameAs.length > 0 ? { sameAs } : {}),
+      ...(biz.servicesMenu && biz.servicesMenu.length > 0
+        ? {
+            makesOffer: biz.servicesMenu.slice(0, 5).map((srv) => ({
+              '@type': 'Offer',
+              name: isHe ? srv.nameHe : srv.nameEn,
+              price: srv.priceAmount || undefined,
+              priceCurrency: srv.priceCurrency === 'INR' || srv.priceCurrency === 'ILS' || srv.priceCurrency === 'USD' ? srv.priceCurrency : undefined,
+            })),
+          }
+        : {}),
       address: {
         '@type': 'PostalAddress',
         addressLocality: biz.area,

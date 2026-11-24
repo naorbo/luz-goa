@@ -60,4 +60,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.wado.world/?tab=provider&amp;lang=en"/>
     <xhtml:link rel="alternate" hreflang="he" href="https://www.wado.world/?tab=provider&amp;lang=he"/>
   </url>
+  <!-- Partner Pricing & Business Landing Pages -->
+  <url>
+    <loc>https://www.wado.world/?tab=pricing</loc>
+    <lastmod>2026-11-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.wado.world/?tab=pricing&amp;lang=en"/>
+    <xhtml:link rel="alternate" hreflang="he" href="https://www.wado.world/?tab=pricing&amp;lang=he"/>
+  </url>
 </urlset>

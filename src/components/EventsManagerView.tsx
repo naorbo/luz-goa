@@ -31,9 +31,14 @@ import {
   AppEnvironment,
   AvailabilityConfig,
   CustomFieldItem,
+  CommunityBusiness,
 } from '../types/luz';
 import { AvailabilityConfigurator } from './AvailabilityConfigurator';
 import { resolveAvailabilityConfig } from '../utils/availabilityEngine';
+import {
+  getBusinessQuotaStatus,
+  buildBillingWhatsAppUrl,
+} from '../utils/billingPlans';
 
 interface EventsManagerViewProps {
   entities: LuzEntity[];
@@ -47,8 +52,10 @@ interface EventsManagerViewProps {
   onClearInitialState?: () => void;
   authorizedBusinessId?: string | null;
   authorizedBusinessName?: string;
+  authorizedBusiness?: CommunityBusiness | null;
   isSuperAdmin?: boolean;
   onLockHostSession?: () => void;
+  onOpenPricing?: () => void;
 }
 
 const GOA_AREAS: GoaArea[] = ['Colomb', 'Palolem', 'Patnem', 'Agonda', 'Galgibaga'];
@@ -101,11 +108,17 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
   onClearInitialState,
   authorizedBusinessId,
   authorizedBusinessName,
+  authorizedBusiness,
   isSuperAdmin = false,
   onLockHostSession,
+  onOpenPricing,
 }) => {
   const isHe = lang === 'he';
   const isScopedBusinessHost = Boolean(authorizedBusinessId && !isSuperAdmin);
+  const quotaStatus = useMemo(
+    () => (isScopedBusinessHost ? getBusinessQuotaStatus(authorizedBusiness, entities) : null),
+    [isScopedBusinessHost, authorizedBusiness, entities]
+  );
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -206,6 +219,14 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
 
   // Open Editor for Creating New Event (supports boolean for youth center or preset object)
   const handleOpenCreateModal = (preset?: Partial<LuzEntity> | boolean) => {
+    if (isScopedBusinessHost && quotaStatus?.isLimitReached) {
+      alert(
+        isHe
+          ? `הגעתם למכסת ${quotaStatus.limit} האירועים החודשיים במסלול ${quotaStatus.plan.labelHe}. שדרגו למסלול Pro או Venue כדי להמשיך להעלות אירועים.`
+          : `You have reached your monthly limit of ${quotaStatus.limit} events on the ${quotaStatus.plan.labelEn} plan. Please upgrade to Pro or Venue to publish more events.`
+      );
+      return;
+    }
     const isYouth = !isScopedBusinessHost && (typeof preset === 'boolean' ? preset : Boolean(preset?.isYouthCenter));
     const p = typeof preset === 'object' && preset ? preset : {};
     setEditingEntityId(null);
@@ -528,8 +549,9 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
 
           <button
             type="button"
+            disabled={Boolean(isScopedBusinessHost && quotaStatus?.isLimitReached)}
             onClick={() => handleOpenCreateModal(false)}
-            className="hallmark-btn-primary text-xs font-bold !py-2.5 !px-5 inline-flex items-center gap-2 shadow-sm"
+            className="hallmark-btn-primary text-xs font-bold !py-2.5 !px-5 inline-flex items-center gap-2 shadow-sm disabled:opacity-40"
           >
             <PlusCircle className="w-4 h-4" />
             <span>
@@ -554,6 +576,81 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
           )}
         </div>
       </section>
+
+      {/* Freemium / Plan Quota Status Bar for Scoped Business Hosts */}
+      {isScopedBusinessHost && quotaStatus && (
+        <section
+          className={`hallmark-plate p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            quotaStatus.isLimitReached
+              ? 'border-terracotta-500/60 bg-terracotta-500/5'
+              : 'border-canopy-700/25 bg-sand-50'
+          }`}
+        >
+          <div className="space-y-1.5 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full bg-canopy-900 text-white text-[11px] font-bold">
+                {isHe ? quotaStatus.plan.labelHe : quotaStatus.plan.labelEn}
+              </span>
+              <span className="text-xs sm:text-sm font-bold text-ink">
+                {quotaStatus.limit === Infinity
+                  ? isHe
+                    ? `${quotaStatus.used} אירועים פעילים החודש · ללא הגבלה`
+                    : `${quotaStatus.used} active events this month · Unlimited`
+                  : isHe
+                  ? `ניצול מכסה חודשית: ${quotaStatus.used} מתוך ${quotaStatus.limit} אירועים`
+                  : `Monthly Quota: ${quotaStatus.used} / ${quotaStatus.limit} events used`}
+              </span>
+            </div>
+            {quotaStatus.limit !== Infinity && (
+              <div className="w-full max-w-md h-2 rounded-full bg-sand-200 overflow-hidden">
+                <div
+                  className={`h-full transition-all ${
+                    quotaStatus.isLimitReached ? 'bg-terracotta-500' : 'bg-canopy-700'
+                  }`}
+                  style={{
+                    width: `${Math.min(100, Math.round((quotaStatus.used / quotaStatus.limit) * 100))}%`,
+                  }}
+                />
+              </div>
+            )}
+            {quotaStatus.isLimitReached && (
+              <p className="text-xs text-terracotta-700 font-semibold">
+                {isHe
+                  ? 'הגעתם לתקרת ה-5 אירועים החינמיים בחודש. שדרגו ל-Partner Pro (₹999/חודש) או Venue (₹2,499/חודש) להמשך פרסום.'
+                  : 'Monthly limit reached. Upgrade to Partner Pro (₹999/mo) or Flagship Venue (₹2,499/mo) to publish more events.'}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenPricing && (
+              <button
+                type="button"
+                onClick={onOpenPricing}
+                className="px-3.5 py-2 rounded-xl border border-rule bg-white hover:bg-sand-100 text-xs font-bold text-ink transition-colors"
+              >
+                {isHe ? 'חבילות ותמחור' : 'View Plans'}
+              </button>
+            )}
+            {quotaStatus.tier !== 'venue' && (
+              <a
+                href={buildBillingWhatsAppUrl({
+                  lang,
+                  intent: quotaStatus.tier === 'free' ? 'upgrade_pro' : 'upgrade_venue',
+                  businessName: authorizedBusinessName,
+                  businessId: authorizedBusinessId || undefined,
+                })}
+                target="_blank"
+                rel="noreferrer"
+                className="hallmark-btn-primary !py-2 !px-4 text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{isHe ? 'שדרוג מסלול בוואטסאפ' : 'Upgrade via WhatsApp'}</span>
+              </a>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Filter & Search Bar */}
       <section className="hallmark-plate p-4 sm:p-5 space-y-4">

@@ -70,6 +70,8 @@ export interface BusinessServiceOffer {
 
 export type BusinessOnboardingStatus = 'pre_onboarded' | 'active_partner' | 'paused';
 
+export type BusinessPlanTier = 'free' | 'pro' | 'venue';
+
 export interface CommunityBusiness {
   id: string;
   category: BusinessCategory;
@@ -83,6 +85,10 @@ export interface CommunityBusiness {
   onboardingStatus?: BusinessOnboardingStatus;
   onboardedAt?: string;
   lastProviderLoginAt?: string;
+  planTier?: BusinessPlanTier;
+  planExpiresAt?: string;
+  setupFeePaid?: boolean;
+  isFoundingPartner?: boolean;
   bioHe: string;
   bioEn: string;
   area: GoaArea;
