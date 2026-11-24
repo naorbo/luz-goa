@@ -591,8 +591,8 @@ export async function dispatchLeadReferralAlerts(
   if (config.enableEmail && config.adminEmail.trim()) {
     const email = config.adminEmail.trim();
     const subject = isHe
-      ? `פנייה חדשה מ-LUZ גואה: ${event.providerNameHe} [#${event.referralCode}]`
-      : `New LUZ Goa Lead: ${event.providerNameEn || event.providerNameHe} [#${event.referralCode}]`;
+      ? `פנייה חדשה מ-WADO: ${event.providerNameHe} [#${event.referralCode}]`
+      : `New WADO Lead: ${event.providerNameEn || event.providerNameHe} [#${event.referralCode}]`;
 
     tasks.push(
       (async () => {
@@ -604,7 +604,7 @@ export async function dispatchLeadReferralAlerts(
               body: JSON.stringify({
                 access_key: config.web3formsAccessKey.trim(),
                 subject,
-                from_name: 'LUZ Goa Platform',
+                from_name: 'WADO Platform',
                 referral_code: event.referralCode,
                 action: actionLabelHe,
                 provider: `${event.providerNameHe} (${event.ownerOrHostName})`,
@@ -644,7 +644,7 @@ export async function dispatchLeadReferralAlerts(
                 _subject: subject,
                 _template: 'table',
                 _captcha: 'false',
-                מזהה_הפניה_LUZ: `#${event.referralCode}`,
+                מזהה_הפניה_WADO: `#${event.referralCode}`,
                 סוג_פעולה: actionLabelHe,
                 ספק_או_פעילות: `${event.providerNameHe} (${event.ownerOrHostName})`,
                 קטגוריה_ואזור: `${event.providerCategoryOrType} | ${event.area}`,

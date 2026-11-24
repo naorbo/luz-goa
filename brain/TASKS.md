@@ -16,6 +16,9 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-24 | ניקוי מיתוג מלא מ-LUZ ל-WADO בכל דפי האתר והממשקים (`src/App.tsx`, `src/components/AdminView.tsx`, `src/components/BenBotView.tsx`, `src/components/BookingModal.tsx`, `src/components/EventsManagerView.tsx`, `src/components/ProviderView.tsx`, `src/components/YouthCenterView.tsx`, `src/utils/clickAnalytics.ts`, `src/utils/calendarAndParser.ts`, `src/utils/referralAndAlerts.ts`, `src/utils/seoAndSchema.ts`):**
+  - הוחלף `LUZ Goa` בפוטר של האתר ב-`WADO`, ונוקו כל המופעים הגלויים למשתמש של `LUZ` ו-`goa.luz.community` בכל הטאבים, המודאלים, הבוט "בן", דוחות החשיפה לוואטסאפ, זימוני `.ics`, ה-Host Portal וממשק האדמין ל-`WADO` / `https://www.wado.world`.
+  - נבנה ונפרס בהצלחה ל-Firebase Hosting (`https://www.wado.world/`).
 - [x] **2026-11-24 | תכנון והטמעת מערך ה-Billing והתמחור של WADO (החל מ-01.12.2026), דף Pricing ייעודי, אכיפת מכסת 5 אירועים, SEO אישי לכל עסק והודעה ל-`Wado - operations` (`src/utils/billingPlans.ts`, `src/components/PricingView.tsx`, `src/components/EventsManagerView.tsx`, `src/components/AdminView.tsx`, `src/utils/seoAndSchema.ts`, `src/types/luz.ts`, `src/App.tsx`, `public/sitemap.xml`):**
   - הוגדר מודל התמחור והגבייה (מזומן/UPI/העברה ידנית): **₹1,000 הקמת דף נחיתה דו-לשוני** מה-1.12.2026 (0% עמלה, `Calendly`, לידים `#WADO-XXXX`, `Host Studio`, `Reply Radar`), לצד **Starter Freemium** (עד 5 אירועים חינם בחודש), **Partner Pro** (₹999/חודש או ₹3,500 לעונה · עד 20 אירועים), ו-**Flagship Venue** (₹2,499/חודש או ₹8,500 לעונה · ללא הגבלה).
   - הוקם דף תמחור מלא ודו-לשוני באתר (`https://www.wado.world/?tab=pricing` + טאב `תמחור ופרסום` + סנכרון ל-`sitemap.xml`).

@@ -265,7 +265,7 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
           <p className="text-xs text-sand-200 leading-relaxed">
             {isHe
               ? 'הדביקו הודעה מקבוצת הוואטסאפ של גואה או מהודעה פרטית לבוט "בן". המערכת תזהה אוטומטית אם מדובר באירוע חד-פעמי, חוג, שירות שעתי או השכרת בית (כולל מחיר, שעות וטלפון).'
-              : 'Paste any message from a Goa WhatsApp group or DM to "Ben". LUZ automatically detects whether it is a one-time event, workshop, hourly service, or home rental.'}
+              : 'Paste any message from a Goa WhatsApp group or DM to "Ben". WADO automatically detects whether it is a one-time event, workshop, hourly service, or home rental.'}
           </p>
 
           {/* Preset Quick-Load Buttons */}
@@ -333,7 +333,7 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200 pb-4">
             <div>
               <h2 className="font-display text-2xl font-bold text-canopy-900">
-                {isHe ? 'העלאת תוכן וניהול ספק (Provider Studio)' : 'Publish to LUZ Community OS'}
+                {isHe ? 'העלאת תוכן וניהול ספק (Provider Studio)' : 'Publish to WADO Community OS'}
               </h2>
               <p className="text-xs text-canopy-600">
                 {isHe
@@ -347,8 +347,8 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
             <div className="p-4 rounded-xl bg-canopy-100 border border-canopy-500 text-canopy-900 flex items-center gap-3 text-sm font-medium">
               <CheckCircle2 className="w-5 h-5 text-canopy-700 shrink-0" />
               {isHe
-                ? 'הפריט פורסם בהצלחה בלוח LUZ וזמין כעת גם בבוט הוואטסאפ "בן"!'
-                : 'Published to LUZ Schedule and synced with "Ben" WhatsApp Bot!'}
+                ? 'הפריט פורסם בהצלחה בלוח WADO וזמין כעת גם בבוט הוואטסאפ "בן"!'
+                : 'Published to WADO Schedule and synced with "Ben" WhatsApp Bot!'}
             </div>
           )}
 
@@ -613,7 +613,7 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
                       {isHe ? 'מחובר ל-Google Calendar (חי)' : 'Google Calendar Connected'}
                     </option>
                     <option value="manual">
-                      {isHe ? 'ניהול משבצות ידני ב-LUZ' : 'Manual Slots in LUZ'}
+                      {isHe ? 'ניהול משבצות ידני ב-WADO' : 'Manual Slots in WADO'}
                     </option>
                   </select>
                 </div>
@@ -808,7 +808,7 @@ export const ProviderView: React.FC<ProviderViewProps> = ({ lang, onAddEntity })
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-terracotta-500 text-white font-semibold text-sm hover:bg-terracotta-600 transition-colors shadow-sm"
             >
               <Plus className="w-4 h-4" />
-              {isHe ? 'פרסם בלוח LUZ ובבוט "בן"' : 'Publish to LUZ & "Ben" Bot'}
+              {isHe ? 'פרסם בלוח WADO ובבוט "בן"' : 'Publish to WADO & "Ben" Bot'}
             </button>
           </div>
         </form>

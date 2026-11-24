@@ -353,9 +353,9 @@ export function formatProviderExposureWhatsAppMessage(
 
   if (isHe) {
     return [
-      `✨ *דוח חשיפה ופעילות מ-LUZ גואה* ✨`,
+      `✨ *דוח חשיפה ופעילות מ-WADO* ✨`,
       `שלום *${stats.ownerNameHe || stats.businessNameHe}*,`,
-      `הנה סיכום העניין והחשיפה שהעסק שלך קיבל לאחרונה בקהילת דרום גואה דרך פלטפורמת LUZ:`,
+      `הנה סיכום העניין והחשיפה שהעסק שלך קיבל לאחרונה בקהילת דרום גואה דרך פלטפורמת WADO:`,
       ``,
       `👁️ *חשיפות וצפיות באינדקס:* ${stats.cardViews || stats.cardClicks + 15}`,
       `🔍 *פתיחת כרטיס וצפייה בשירותים:* ${stats.cardClicks}`,
@@ -366,7 +366,7 @@ export function formatProviderExposureWhatsAppMessage(
       `🎯 *סה"כ פעולות מעורבות ועניין:* ${stats.totalEngagements}`,
       ``,
       `הכרטיס שלך פעיל ומאומת באינדקס הקהילתי:`,
-      `https://goa.luz.community`,
+      `https://www.wado.world`,
       `נשמח להמשיך לחבר אותך למשפחות ולחברי הקהילה בגואה! 🌿`,
     ]
       .filter(Boolean)
@@ -374,9 +374,9 @@ export function formatProviderExposureWhatsAppMessage(
   }
 
   return [
-    `✨ *LUZ Goa — Community Exposure Report* ✨`,
+    `✨ *WADO — Community Exposure Report* ✨`,
     `Hi *${stats.ownerNameHe || stats.businessNameEn}*,`,
-    `Here is a summary of the reach and inquiries your listing received on the LUZ Goa Community Platform:`,
+    `Here is a summary of the reach and inquiries your listing received on the WADO Community Platform:`,
     ``,
     `👁️ *Directory Impressions:* ${stats.cardViews || stats.cardClicks + 15}`,
     `🔍 *Card & Service Opens:* ${stats.cardClicks}`,
@@ -387,7 +387,7 @@ export function formatProviderExposureWhatsAppMessage(
     `🎯 *Total Meaningful Engagements:* ${stats.totalEngagements}`,
     ``,
     `Your listing is live on the verified community board:`,
-    `https://goa.luz.community`,
+    `https://www.wado.world`,
     `Happy to keep connecting you with South Goa families and travelers! 🌿`,
   ]
     .filter(Boolean)
@@ -405,7 +405,7 @@ export function formatEventExposureWhatsAppMessage(
 
   if (isHe) {
     return [
-      `✨ *דוח חשיפה לאירוע מ-LUZ גואה* ✨`,
+      `✨ *דוח חשיפה לאירוע מ-WADO* ✨`,
       `עבור: *"${stats.titleHe}"*`,
       `מארח/ת: *${stats.hostName}*`,
       ``,
@@ -417,14 +417,14 @@ export function formatEventExposureWhatsAppMessage(
       stats.rsvps > 0 ? `🎟️ *נרשמים / שריונים דרך האתר:* ${stats.rsvps}` : '',
       ``,
       `🎯 *סה"כ פעולות עניין:* ${stats.totalEngagements}`,
-      `https://goa.luz.community`,
+      `https://www.wado.world`,
     ]
       .filter(Boolean)
       .join('\n');
   }
 
   return [
-    `✨ *LUZ Goa — Event Exposure Report* ✨`,
+    `✨ *WADO — Event Exposure Report* ✨`,
     `Listing: *"${stats.titleEn}"*`,
     `Host: *${stats.hostName}*`,
     ``,
@@ -436,7 +436,7 @@ export function formatEventExposureWhatsAppMessage(
     stats.rsvps > 0 ? `🎟️ *RSVPs Registered:* ${stats.rsvps}` : '',
     ``,
     `🎯 *Total Engagements:* ${stats.totalEngagements}`,
-    `https://goa.luz.community`,
+    `https://www.wado.world`,
   ]
     .filter(Boolean)
     .join('\n');

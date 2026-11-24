@@ -322,7 +322,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     if (reminderChannel === 'calendar_ics' || reminderChannel === 'both') {
       downloadIcsFile({
         title: `${title} (WADO)`,
-        description: `${description}\nHost: ${hostDisplay} (${entity.hostPhone})\nLUZ Ref: #${bookingRef}`,
+        description: `${description}\nHost: ${hostDisplay} (${entity.hostPhone})\nWADO Ref: #${bookingRef}`,
         location,
         startDate: entity.type === 'rental' ? rentalFrom : selectedDate,
         startTime: entity.type === 'rental' ? '14:00' : selectedSlot,
@@ -523,7 +523,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     });
                     downloadIcsFile({
                       title: `${title} (WADO)`,
-                      description: `${description}\nLUZ Ref: #${confirmedRefCode}`,
+                      description: `${description}\nWADO Ref: #${confirmedRefCode}`,
                       location,
                       startDate: entity.type === 'rental' ? rentalFrom : selectedDate,
                       startTime: entity.type === 'rental' ? '14:00' : selectedSlot,

@@ -239,8 +239,8 @@ export function syncSeoAndStructuredData(params: {
         acceptedAnswer: {
           '@type': 'Answer',
           text: isHe
-            ? 'ב-LUZ Goa מרוכזות דירות ווילות מאומתות בפטנם, קולום, פאלולם ואגונדה עם חיבור סיבים אופטיים יציב.'
-            : 'LUZ Goa lists verified homes and villas in Patnem, Colomb, Palolem, and Agonda with stable optical fiber internet.',
+            ? 'ב-WADO מרוכזות דירות ווילות מאומתות בפטנם, קולום, פאלולם ואגונדה עם חיבור סיבים אופטיים יציב.'
+            : 'WADO lists verified homes and villas in Patnem, Colomb, Palolem, and Agonda with stable optical fiber internet.',
         },
       },
       {

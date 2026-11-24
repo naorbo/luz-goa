@@ -739,8 +739,8 @@ export function App() {
       });
       setProviderPasscodeError(
         isHe
-          ? `החשבון ${email} אינו משויך כבעלים לעסק זה. פנו לצוות Wado / LUZ לשיוך המייל.`
-          : `Google account ${email} is not linked as the owner of this business. Contact Wado / LUZ ops to link your email.`
+          ? `החשבון ${email} אינו משויך כבעלים לעסק זה. פנו לצוות WADO לשיוך המייל.`
+          : `Google account ${email} is not linked as the owner of this business. Contact WADO ops to link your email.`
       );
     }
   };
@@ -1623,7 +1623,7 @@ export function App() {
 
               <div className="space-y-2">
                 <h2 className="font-display text-2xl font-bold text-ink">
-                  {isHe ? 'פורטל ספקים ומארחים — LUZ / Wado' : 'Host & Provider Portal — LUZ / Wado'}
+                  {isHe ? 'פורטל ספקים ומארחים — WADO' : 'Host & Provider Portal — WADO'}
                 </h2>
                 <p className="text-sm text-muted max-w-sm mx-auto leading-relaxed">
                   {isHe
@@ -1782,7 +1782,7 @@ export function App() {
       <footer className="bg-plate border-t border-rule text-ink-2 py-8 px-4 md:px-8 mt-auto">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="font-display text-lg font-bold text-ink">LUZ Goa</div>
+            <div className="font-display text-lg font-bold text-ink">WADO</div>
             <p className="text-xs text-muted">
               {isHe
                 ? 'קהילת דרום גואה · פטנם, פאלולם, קולום ואגונדה'
@@ -1848,7 +1848,7 @@ export function App() {
                 </div>
                 <div>
                   <h3 className="font-serif text-lg font-semibold text-ink">
-                    {isHe ? 'אימות מנהל מערכת (LUZ Admin)' : 'LUZ Admin Authentication'}
+                    {isHe ? 'אימות מנהל מערכת (WADO Admin)' : 'WADO Admin Authentication'}
                   </h3>
                   <p className="text-xs text-muted">
                     {isHe

@@ -477,7 +477,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <h2 className="font-display text-2xl md:text-3xl font-bold">
               {isHe
                 ? 'לוח בקרה למנהל מערכת, לידים ו-Digest'
-                : 'LUZ System Manager, Referrals & Digest'}
+                : 'WADO System Manager, Referrals & Digest'}
             </h2>
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${
@@ -815,8 +815,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </h3>
               <p className="text-xs text-canopy-600 leading-relaxed">
                 {isHe
-                  ? 'בכל לחיצה על וואטסאפ של ספק, אתר חיצוני או קביעת תור — הספק מקבל הודעה ממותגת מ-LUZ גואה (#WADO-XXXX בעברית או באנגלית בהתאם לספק), ואתה מקבל התראה מיידית לערוצים הפעילים כאן.'
-                  : 'Every provider WhatsApp click, website visit, or slot booking tags LUZ Goa (#WADO-XXXX) for the provider and sends you an instant alert.'}
+                  ? 'בכל לחיצה על וואטסאפ של ספק, אתר חיצוני או קביעת תור — הספק מקבל הודעה ממותגת מ-WADO (#WADO-XXXX בעברית או באנגלית בהתאם לספק), ואתה מקבל התראה מיידית לערוצים הפעילים כאן.'
+                  : 'Every provider WhatsApp click, website visit, or slot booking tags WADO (#WADO-XXXX) for the provider and sends you an instant alert.'}
               </p>
             </div>
           </div>
@@ -1220,8 +1220,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <h3 className="font-display text-xl font-bold text-canopy-900 flex items-center gap-2">
                 <Hash className="w-5 h-5 text-terracotta-500" />
                 {isHe
-                  ? 'יומן הפניות ולידים לספקים (#LUZ)'
-                  : 'Live Provider Referrals Log (#LUZ)'}
+                  ? 'יומן הפניות ולידים לספקים (#WADO)'
+                  : 'Live Provider Referrals Log (#WADO)'}
               </h3>
               <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-sand-200 text-canopy-800 tabular-nums">
                 {referrals.length}
@@ -1231,7 +1231,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <p className="text-xs text-canopy-600 leading-relaxed">
               {isHe
                 ? 'כל פנייה לספק מתועדת כאן בזמן אמת יחד עם קוד השיוך החד-ערכי שהוצמד להודעת הוואטסאפ או לקישור ה-UTM של הספק.'
-                : 'Every user click or booking to a provider is logged here with the exact #LUZ referral code sent to the provider.'}
+                : 'Every user click or booking to a provider is logged here with the exact #WADO referral code sent to the provider.'}
             </p>
 
             {referrals.length === 0 ? (

@@ -246,7 +246,7 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
     setFormLocationEn(p.locationDetailsEn || (isYouth ? 'Colomb Youth Center (near Shailish)' : 'Colomb / Palolem'));
     setFormMapUrl(p.mapUrl || '');
     setFormWhatsappUrl(p.whatsappGroupUrl || '');
-    setFormHostName(p.hostName || (isYouth ? 'צוות מרכז הנוער גואה' : 'צוות LUZ Goa'));
+    setFormHostName(p.hostName || (isYouth ? 'צוות מרכז הנוער גואה' : 'צוות WADO'));
     setFormHostPhone(p.hostPhone || '');
     setFormPriceAmount(p.priceAmount ?? 0);
     setFormPriceCurrency(p.priceCurrency || 'FREE');

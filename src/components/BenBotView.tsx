@@ -49,11 +49,11 @@ export const BenBotView: React.FC<BenBotViewProps> = ({
     sender: 'ben',
     text: isHe
       ? appEnv === 'prod'
-        ? 'אהלן! אני "בן", סוכן הקהילה של LUZ בגואה (סביבת PROD — נתוני אמת בלבד).\nאפשר לשאול אותי על אירועים, בעלי עסקים בקהילה (שיאצו, קוסמטיקאית, מקעקעת, מאמן איגרוף, מאמנת ספורט ועוד), בתים להשכרה, או להעלות אירוע אמיתי ב-DM!'
-        : 'אהלן! אני "בן", סוכן הקהילה של LUZ בגואה (סביבת TEST / הדגמה).\nאפשר לשאול אותי מה קורה השבוע, לחפש בעלי עסקים בקהילה (שיאצו, קוסמטיקאית, מקעקעת, מאמן איגרוף, מאמנת ספורט), לעדכן העדפות משפחה בטקסט חופשי, או להעלות אירוע ב-DM!'
+        ? 'אהלן! אני "בן", סוכן הקהילה של WADO בגואה (סביבת PROD — נתוני אמת בלבד).\nאפשר לשאול אותי על אירועים, בעלי עסקים בקהילה (שיאצו, קוסמטיקאית, מקעקעת, מאמן איגרוף, מאמנת ספורט ועוד), בתים להשכרה, או להעלות אירוע אמיתי ב-DM!'
+        : 'אהלן! אני "בן", סוכן הקהילה של WADO בגואה (סביבת TEST / הדגמה).\nאפשר לשאול אותי מה קורה השבוע, לחפש בעלי עסקים בקהילה (שיאצו, קוסמטיקאית, מקעקעת, מאמן איגרוף, מאמנת ספורט), לעדכן העדפות משפחה בטקסט חופשי, או להעלות אירוע ב-DM!'
       : appEnv === 'prod'
-      ? 'Hey! I am "Ben", the LUZ Goa Community Agent (PROD — Verified Data Only).\nAsk me about events, community businesses (Shiatsu, Cosmetician, Tattoo Artist, Boxing, Fitness), sublets, or DM me to publish a real listing!'
-      : 'Hey! I am "Ben", the LUZ Goa Community Agent (TEST Sandbox).\nAsk me what is happening this week, search community businesses (Shiatsu, Cosmetician, Tattoo, Boxing, Fitness), update your profile, or DM me as a provider!',
+      ? 'Hey! I am "Ben", the WADO Community Agent in Goa (PROD — Verified Data Only).\nAsk me about events, community businesses (Shiatsu, Cosmetician, Tattoo Artist, Boxing, Fitness), sublets, or DM me to publish a real listing!'
+      : 'Hey! I am "Ben", the WADO Community Agent (TEST Sandbox).\nAsk me what is happening this week, search community businesses (Shiatsu, Cosmetician, Tattoo, Boxing, Fitness), update your profile, or DM me as a provider!',
     timestamp: '10:00',
     recommendedEntityIds: entities.slice(0, 2).map((e) => e.id),
   });
@@ -127,8 +127,8 @@ export const BenBotView: React.FC<BenBotViewProps> = ({
         id: `b-${Date.now() + 1}`,
         sender: 'ben',
         text: isHe
-          ? `מעולה! קלטתי את ההודעה שלך ב-DM ויצרתי בלוח LUZ ישות חדשה:\n"${newEntity.titleHe}" (${newEntity.area}).\nחברי הקהילה יכולים מעכשיו להירשם ולקבל תזכורת!`
-          : `Awesome! I parsed your DM and published "${newEntity.titleEn}" (${newEntity.area}) straight to the LUZ Calendar!`,
+          ? `מעולה! קלטתי את ההודעה שלך ב-DM ויצרתי בלוח WADO ישות חדשה:\n"${newEntity.titleHe}" (${newEntity.area}).\nחברי הקהילה יכולים מעכשיו להירשם ולקבל תזכורת!`
+          : `Awesome! I parsed your DM and published "${newEntity.titleEn}" (${newEntity.area}) straight to the WADO Calendar!`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         createdEntityId: newEntity.id,
         recommendedEntityIds: [newEntity.id],
@@ -351,7 +351,7 @@ export const BenBotView: React.FC<BenBotViewProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="font-bold text-sm md:text-base">
-                  {isHe ? 'הבוט "בן" — סוכן LUZ בוואטסאפ' : '"Ben" — LUZ WhatsApp Agent'}
+                  {isHe ? 'הבוט "בן" — סוכן WADO בוואטסאפ' : '"Ben" — WADO WhatsApp Agent'}
                 </h2>
                 <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-canopy-800 text-ochre-400">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />

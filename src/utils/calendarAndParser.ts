@@ -23,7 +23,7 @@ export function downloadIcsFile(params: {
   const icsLines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//LUZ Goa Community OS//HE',
+    'PRODID:-//WADO Community OS//HE',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
@@ -244,7 +244,7 @@ export function generateWhatsAppDigest(
 
     if (lang === 'he') {
       return [
-        `*LUZ גואה — הסיכום השבועי מהבוט "בן"*${envTagHe}`,
+        `*WADO גואה — הסיכום השבועי מהבוט "בן"*${envTagHe}`,
         `היי חברים! הנה מה שקורה השבוע בקהילה שלנו בקולום, פטנם ופאלולם:`,
         ``,
         `*אירועים ומפגשי מתנ"ס השבוע (${events.length}):*`,
@@ -291,7 +291,7 @@ export function generateWhatsAppDigest(
       ].join('\n');
     } else {
       return [
-        `*LUZ Goa — Weekly Community Digest from "Ben"*${envTagEn}`,
+        `*WADO — Weekly Community Digest from "Ben"*${envTagEn}`,
         `Here is what's happening this week across Colomb, Patnem & Palolem:`,
         ``,
         `*Events & Youth Center Sessions (${events.length}):*`,
@@ -342,7 +342,7 @@ export function generateWhatsAppDigest(
 
   if (lang !== 'he') {
     return [
-      `*LUZ Admin Digest — System Status & Integrations*${envTagEn}`,
+      `*WADO Admin Digest — System Status & Integrations*${envTagEn}`,
       `Active Environment: ${appEnv === 'prod' ? 'PROD (Verified Live Data Only)' : 'TEST (Demo Sandbox)'}`,
       `Generated Date: ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
       `Core Team: Naor, Shay Eliyahu, Shay Zaluf`,
@@ -356,7 +356,7 @@ export function generateWhatsAppDigest(
       ``,
       `2. *Integrations & Real-Time Lead Attribution:*`,
       `• Provider Referral Attribution (#WADO-XXXX + UTM) & Alerts (Sheets CRM / Gmail / Telegram): Active & Live`,
-      `• Total Provider Referrals & Leads from LUZ: ${referralsCount}`,
+      `• Total Provider Referrals & Leads from WADO: ${referralsCount}`,
       `• WhatsApp AI Bot ("Ben" - Unofficial API): Connected & Running`,
       `• WhatsApp Group Scraper: Active (${entities.filter((e) => e.ingestionSource === 'scraper' || e.ingestionSource === 'whatsapp_dm').length} items ingested)`,
       `• Provider Calendar Sync: ${connectedCalendars} auto-synced, ${manualCalendars} manual management`,
@@ -369,7 +369,7 @@ export function generateWhatsAppDigest(
   }
 
   return [
-    `*LUZ Admin Digest — דוח מצב מערכת ואינטגרציות*${envTagHe}`,
+    `*WADO Admin Digest — דוח מצב מערכת ואינטגרציות*${envTagHe}`,
     `סביבה פעילה: ${appEnv === 'prod' ? 'PROD (נתוני אמת בלבד)' : 'TEST (סביבת בדיקות והדגמה)'}`,
     `תאריך הפקה: ${new Date().toLocaleDateString('he-IL')}`,
     `צוות: נאור, שי אליהו, שי זלוף`,
@@ -383,7 +383,7 @@ export function generateWhatsAppDigest(
     ``,
     `2. *סטטוס אינטגרציות והתראות לידים בזמן אמת:*`,
     `• שיוך פניות לספקים (#WADO-XXXX + UTM) והתראות לידים (Email / Webhook / Telegram): מחובר ופעיל`,
-    `• סך הפניות ולידים לספקים שנרשמו מ-LUZ: ${referralsCount}`,
+    `• סך הפניות ולידים לספקים שנרשמו מ-WADO: ${referralsCount}`,
     `• בוט וואטסאפ ("בן" - Unofficial API): מחובר ופעיל`,
     `• Scraper קבוצות וואטסאפ (שי): פעיל (${entities.filter((e) => e.ingestionSource === 'scraper' || e.ingestionSource === 'whatsapp_dm').length} פריטים נקלטו מהצ'אט)`,
     `• חיבורי יומן ספקים (Calendly/Google): ${connectedCalendars} מסונכרנים אוטומטית, ${manualCalendars} בניהול ידני`,

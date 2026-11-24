@@ -1199,7 +1199,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
       text += `\n`;
     }
 
-    text += `נשלח מתוך LUZ Community OS (Goa Teens House) 🌿`;
+    text += `נשלח מתוך WADO (Goa Teens House) 🌿`;
 
     const cleanPhone = (event.hostPhone || '').replace(/[^0-9]/g, '');
     const url = cleanPhone && cleanPhone.length >= 9
