@@ -23,7 +23,6 @@ const TIER1_LANDING_IDS = new Set([
   'prod-biz-sanctuary-sauna-icebath',
   'prod-biz-jnana-kanda',
   'prod-biz-mor-mindbody-coach',
-  'prod-biz-chana-jachnun',
   'prod-biz-ciarans-palolem',
   'prod-biz-simrose-agonda',
   'prod-biz-palm-trees-ayurveda',

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-24T06:57:13.297Z",
+  "generatedAt": "2026-11-24T07:54:15.564Z",
   "source": "https://www.wado.world/businesses-sync.json",
   "totalBusinesses": 46,
-  "tier1LandingCount": 16,
+  "tier1LandingCount": 15,
   "businesses": [
     {
       "priority": 1,
@@ -268,8 +268,8 @@
       "category": "food_culinary",
       "area": "Patnem",
       "phone": "+91-86004-01181",
-      "hasLandingPage": "YES - Full Tier 1 Landing Page",
-      "hasTier1Boolean": true,
+      "hasLandingPage": "NO - Basic Profile (Needs Tier 1 Upgrade)",
+      "hasTier1Boolean": false,
       "wadoUrl": "https://www.wado.world/?biz=prod-biz-chana-jachnun",
       "linkedEvents": 1,
       "servicesCount": 3,

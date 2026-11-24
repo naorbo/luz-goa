@@ -1966,6 +1966,24 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <label
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-sand-300 bg-white text-xs font-semibold text-canopy-900 cursor-pointer"
+                            title={isHe ? 'דף נחיתה פעיל (₹1,000 שולם / אושר)' : 'Dedicated Landing Page Enabled'}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={Boolean(biz.setupFeePaid || biz.isFoundingPartner)}
+                              onChange={(e) => {
+                                onUpdateBusiness({
+                                  ...biz,
+                                  setupFeePaid: e.target.checked,
+                                });
+                              }}
+                              className="w-3.5 h-3.5 rounded text-accent"
+                            />
+                            <span>{isHe ? 'דף נחיתה' : 'Landing Page'}</span>
+                          </label>
+
                           <select
                             value={biz.planTier || 'free'}
                             onChange={(e) => {

@@ -16,6 +16,7 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-11-24 | הגבלת דפי נחיתה ל-15 עסקי הליבה (6 מקומיים + 9 Tier 1 בינלאומיים) והסרת יומן Calendly ממסעדות ותחבורה:** עודכן `hasDedicatedLandingPage` ב-`billingPlans.ts` (דף נחיתה רק ל-15 עסקי הליבה או לבעלי `setupFeePaid`/`isFoundingPartner`), הוסר יומן בחירת שעות מ-`food_culinary` ו-`transport_local` ב-`availabilityEngine.ts` (ומ-Chana ב-`tier1Businesses.ts`), עודכן `businesses-sync.json` (15 דפי נחיתה), ונוסף כפתור `Landing Page` מהיר ב-`AdminView.tsx`.
 - [x] **2026-11-24 | ניקוי מיתוג מלא מ-LUZ ל-WADO בכל דפי האתר והממשקים (`src/App.tsx`, `src/components/AdminView.tsx`, `src/components/BenBotView.tsx`, `src/components/BookingModal.tsx`, `src/components/EventsManagerView.tsx`, `src/components/ProviderView.tsx`, `src/components/YouthCenterView.tsx`, `src/utils/clickAnalytics.ts`, `src/utils/calendarAndParser.ts`, `src/utils/referralAndAlerts.ts`, `src/utils/seoAndSchema.ts`):**
   - הוחלף `LUZ Goa` בפוטר של האתר ב-`WADO`, ונוקו כל המופעים הגלויים למשתמש של `LUZ` ו-`goa.luz.community` בכל הטאבים, המודאלים, הבוט "בן", דוחות החשיפה לוואטסאפ, זימוני `.ics`, ה-Host Portal וממשק האדמין ל-`WADO` / `https://www.wado.world`.
   - נבנה ונפרס בהצלחה ל-Firebase Hosting (`https://www.wado.world/`).

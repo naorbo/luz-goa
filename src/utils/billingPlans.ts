@@ -4,6 +4,39 @@ export const LANDING_PAGE_SETUP_FEE_INR = 1000;
 export const BILLING_LAUNCH_DATE = '2026-12-01';
 export const WADO_BILLING_WHATSAPP_PHONE = '972508878902';
 
+/**
+ * Only the 6 Featured Local Businesses + 9 Big International Tier 1 Businesses
+ * have a dedicated Landing Page by default. All others require request/payment.
+ */
+export const TIER1_INCLUDED_LANDING_IDS = new Set<string>([
+  // 6 Local Featured
+  'prod-biz-gurukul-veda-life',
+  'prod-biz-equani-amey',
+  'prod-biz-hatha-yoga-vicky-patnem',
+  'prod-biz-sanctuary-sauna-icebath',
+  'prod-biz-jnana-kanda',
+  'prod-biz-mor-mindbody-coach',
+  // 9 Big International Tier 1
+  'prod-biz-ciarans-palolem',
+  'prod-biz-simrose-agonda',
+  'prod-biz-palm-trees-ayurveda',
+  'prod-biz-kranti-yoga-patnem',
+  'prod-biz-bhakti-kutir-colomb',
+  'prod-biz-art-resort-palolem',
+  'prod-biz-cuba-patnem',
+  'prod-biz-roundcube-patnem',
+  'prod-biz-earth-yoga-village',
+]);
+
+export function hasDedicatedLandingPage(biz?: CommunityBusiness | null): boolean {
+  if (!biz) return false;
+  return (
+    TIER1_INCLUDED_LANDING_IDS.has(biz.id) ||
+    Boolean(biz.setupFeePaid) ||
+    Boolean(biz.isFoundingPartner)
+  );
+}
+
 export interface PlanDefinition {
   id: BusinessPlanTier;
   labelHe: string;

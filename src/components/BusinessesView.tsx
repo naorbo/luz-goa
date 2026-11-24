@@ -54,6 +54,7 @@ import {
 import { BusinessProfileModal } from './BusinessProfileModal';
 import { CalendlySlotPicker } from './CalendlySlotPicker';
 import { AvailabilityConfigurator } from './AvailabilityConfigurator';
+import { hasDedicatedLandingPage } from '../utils/billingPlans';
 
 interface BusinessesViewProps {
   businesses: CommunityBusiness[];
@@ -597,7 +598,9 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
             const catMeta = getCategoryMeta(biz.category);
             const CatIcon = catMeta.icon;
             const cardRefCode = generateLuzReferralCode(biz.id, referralNonce);
-            const nextSlot = hasSelfBookingAvailability(biz)
+            const hasLanding = hasDedicatedLandingPage(biz);
+            const canSelfBook = hasSelfBookingAvailability(biz);
+            const nextSlot = canSelfBook
               ? getNextAvailableSlotLabel(biz, isHe)
               : null;
             return (
@@ -608,8 +611,10 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
                 <div>
                   {/* Clean Atmospheric Photo Header */}
                   <div
-                    className="relative h-44 bg-paper-2 overflow-hidden cursor-pointer"
-                    onClick={() => setProfileBusiness(biz)}
+                    className={`relative h-44 bg-paper-2 overflow-hidden ${hasLanding ? 'cursor-pointer' : ''}`}
+                    onClick={() => {
+                      if (hasLanding) setProfileBusiness(biz);
+                    }}
                   >
                     <img
                       src={biz.imageUrl}
@@ -624,10 +629,12 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
                         <span>{isHe ? catMeta.labelHe : catMeta.labelEn}</span>
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-accent text-white shadow-sm inline-flex items-center gap-1">
-                          <Eye className="w-3 h-3" />
-                          <span>{isHe ? 'דף עסק' : 'Profile'}</span>
-                        </span>
+                        {hasLanding && (
+                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-accent text-white shadow-sm inline-flex items-center gap-1">
+                            <Eye className="w-3 h-3" />
+                            <span>{isHe ? 'דף עסק' : 'Profile'}</span>
+                          </span>
+                        )}
                         <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white/95 text-ink shadow-sm inline-flex items-center gap-1">
                           <MapPin className="w-3 h-3 text-accent" />
                           <span>{biz.area}</span>
@@ -643,8 +650,12 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
                         {isHe ? biz.specialtyHe : biz.specialtyEn}
                       </div>
                       <h3
-                        onClick={() => setProfileBusiness(biz)}
-                        className="font-display text-xl font-bold text-ink leading-snug cursor-pointer hover:text-accent transition-colors"
+                        onClick={() => {
+                          if (hasLanding) setProfileBusiness(biz);
+                        }}
+                        className={`font-display text-xl font-bold text-ink leading-snug ${
+                          hasLanding ? 'cursor-pointer hover:text-accent transition-colors' : ''
+                        }`}
                       >
                         {isHe ? biz.businessNameHe : biz.businessNameEn}
                       </h3>
@@ -687,16 +698,18 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
                   </div>
                 </div>
 
-                {/* 3-Button Action Footer */}
+                {/* Action Footer */}
                 <div className="px-5 py-4 bg-paper/60 border-t border-rule flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setProfileBusiness(biz)}
-                    className="flex-1 hallmark-btn-primary text-xs sm:text-sm !py-2.5 !px-3 font-bold flex items-center justify-center gap-1.5 shadow-sm"
-                  >
-                    <Eye className="w-4 h-4" />
-                    <span>{isHe ? 'צפה בדף העסק' : 'View Page'}</span>
-                  </button>
+                  {hasLanding && (
+                    <button
+                      type="button"
+                      onClick={() => setProfileBusiness(biz)}
+                      className="flex-1 hallmark-btn-primary text-xs sm:text-sm !py-2.5 !px-3 font-bold flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <Eye className="w-4 h-4" />
+                      <span>{isHe ? 'צפה בדף העסק' : 'View Page'}</span>
+                    </button>
+                  )}
 
                   {(() => {
                     const cardWaUrl = buildBusinessWhatsAppReferralUrl(
@@ -717,7 +730,9 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
                         }
                         target="_blank"
                         rel="noreferrer"
-                        className="hallmark-btn-secondary text-xs sm:text-sm !py-2.5 !px-3 flex items-center gap-1.5"
+                        className={`${
+                          hasLanding ? 'hallmark-btn-secondary' : 'flex-1 hallmark-btn-primary font-bold justify-center'
+                        } text-xs sm:text-sm !py-2.5 !px-3 flex items-center gap-1.5`}
                         title={
                           biz.phone
                             ? isHe
@@ -728,28 +743,30 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
                             : 'WhatsApp Group'
                         }
                       >
-                        <MessageSquare className="w-4 h-4 text-accent" />
-                        <span className="hidden sm:inline">
+                        <MessageSquare className={`w-4 h-4 ${hasLanding ? 'text-accent' : ''}`} />
+                        <span className={hasLanding ? 'hidden sm:inline' : ''}>
                           {biz.phone
                             ? isHe
-                              ? 'וואטסאפ'
+                              ? 'פנייה בוואטסאפ'
                               : 'WhatsApp'
                             : isHe
-                            ? 'קבוצה'
-                            : 'Group'}
+                            ? 'קבוצת וואטסאפ'
+                            : 'WhatsApp Group'}
                         </span>
                       </a>
                     );
                   })()}
 
-                  <button
-                    type="button"
-                    onClick={() => openBookingForBusiness(biz)}
-                    className="hallmark-btn-secondary text-xs sm:text-sm !py-2.5 !px-2.5"
-                    title={isHe ? 'תיאום תור' : 'Book'}
-                  >
-                    <Calendar className="w-4 h-4 text-accent" />
-                  </button>
+                  {canSelfBook && (
+                    <button
+                      type="button"
+                      onClick={() => openBookingForBusiness(biz)}
+                      className="hallmark-btn-secondary text-xs sm:text-sm !py-2.5 !px-2.5"
+                      title={isHe ? 'תיאום תור' : 'Book'}
+                    >
+                      <Calendar className="w-4 h-4 text-accent" />
+                    </button>
+                  )}
                 </div>
               </article>
             );

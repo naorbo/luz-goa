@@ -169,9 +169,13 @@ export function resolveAvailabilityConfig(
  * Checks whether an entity or business supports interactive Calendly-style slot self-booking.
  */
 export function hasSelfBookingAvailability(
-  source: Partial<Pick<CommunityBusiness, 'availableDays' | 'timeSlots' | 'availability'>> &
+  source: Partial<Pick<CommunityBusiness, 'availableDays' | 'timeSlots' | 'availability' | 'category'>> &
     Partial<Pick<LuzEntity, 'type'>>
 ): boolean {
+  // Restaurants, food delivery, and local taxis/rickshaws do not use Calendly time-slot calendars
+  if (source.category === 'food_culinary' || source.category === 'transport_local') {
+    return false;
+  }
   if (source.availability?.enabled) return true;
   if (source.type === 'service') return true;
   if (Array.isArray(source.timeSlots) && source.timeSlots.length > 0) return true;
