@@ -179,10 +179,13 @@ export function buildBillingWhatsAppUrl(params: {
   intent: 'setup_page' | 'upgrade_pro' | 'upgrade_venue' | 'season_pass';
   businessName?: string;
   businessId?: string;
+  ownerEmail?: string;
 }): string {
-  const { lang, intent, businessName, businessId } = params;
+  const { lang, intent, businessName, businessId, ownerEmail } = params;
   const isHe = lang === 'he';
-  const bizLabel = businessName ? ` (${businessName}${businessId ? ` · ${businessId}` : ''})` : '';
+  const bizLabel = businessName
+    ? ` (${businessName}${businessId ? ` · ID: ${businessId}` : ''}${ownerEmail ? ` · ${ownerEmail}` : ''})`
+    : '';
 
   const text = (() => {
     switch (intent) {

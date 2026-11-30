@@ -22,11 +22,13 @@ import {
 interface PricingViewProps {
   lang: Language;
   onNavigateToProvider?: () => void;
+  onOpenBusinessStudio?: () => void;
 }
 
 export const PricingView: React.FC<PricingViewProps> = ({
   lang,
   onNavigateToProvider,
+  onOpenBusinessStudio,
 }) => {
   const isHe = lang === 'he';
   const ArrowIcon = isHe ? ArrowLeft : ArrowRight;
@@ -64,17 +66,31 @@ export const PricingView: React.FC<PricingViewProps> = ({
           </p>
 
           <div className="flex flex-wrap gap-3 pt-2">
+            {onOpenBusinessStudio && (
+              <button
+                type="button"
+                onClick={onOpenBusinessStudio}
+                className="hallmark-btn-primary !px-6 !py-3 text-sm font-bold inline-flex items-center gap-2"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>
+                  {isHe
+                    ? 'התחילו להקים את דף העסק עכשיו'
+                    : 'Build Your Business Page Online'}
+                </span>
+              </button>
+            )}
             <a
               href={buildBillingWhatsAppUrl({ lang, intent: 'setup_page' })}
               target="_blank"
               rel="noreferrer"
-              className="hallmark-btn-primary !px-6 !py-3 text-sm font-bold inline-flex items-center gap-2"
+              className="px-5 py-3 rounded-full bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 text-sm font-bold border border-amber-400/40 transition-all inline-flex items-center gap-2"
             >
               <MessageSquare className="w-4 h-4" />
               <span>
                 {isHe
-                  ? `הקמת דף נחיתה לעסק (₹${LANDING_PAGE_SETUP_FEE_INR.toLocaleString()} חד-פעמי)`
-                  : `Launch Your Business Page (₹${LANDING_PAGE_SETUP_FEE_INR.toLocaleString()} One-Time)`}
+                  ? `תיאום תשלום והפעלה (₹${LANDING_PAGE_SETUP_FEE_INR.toLocaleString()})`
+                  : `Activate via WhatsApp (₹${LANDING_PAGE_SETUP_FEE_INR.toLocaleString()})`}
               </span>
             </a>
             {onNavigateToProvider && (

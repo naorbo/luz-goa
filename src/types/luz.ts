@@ -89,6 +89,8 @@ export interface CommunityBusiness {
   planExpiresAt?: string;
   setupFeePaid?: boolean;
   isFoundingPartner?: boolean;
+  landingPageRequested?: boolean;
+  landingPageRequestedAt?: string;
   bioHe: string;
   bioEn: string;
   area: GoaArea;

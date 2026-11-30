@@ -80,6 +80,7 @@ interface BusinessesViewProps {
   onSelectEntity?: (entity: LuzEntity) => void;
   onEditEvent?: (entity: LuzEntity) => void;
   onAddEventForBusiness?: (business: CommunityBusiness) => void;
+  onOpenBusinessStudio?: () => void;
 }
 
 export const BUSINESS_CATEGORIES: Array<{
@@ -181,6 +182,7 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
   onSelectEntity,
   onEditEvent,
   onAddEventForBusiness,
+  onOpenBusinessStudio,
 }) => {
   const isHe = lang === 'he';
 
@@ -223,11 +225,11 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
           b.id.toLowerCase().includes(bizId.toLowerCase()) ||
           b.businessNameEn.toLowerCase().includes(bizId.toLowerCase())
       );
-      if (match) {
+      if (match && (hasDedicatedLandingPage(match) || isAdmin)) {
         setProfileBusiness(match);
       }
     }
-  }, [businesses]);
+  }, [businesses, isAdmin]);
 
   // Booking inside Business Modal
   const [selectedOfferId, setSelectedOfferId] = useState<string>('');
@@ -449,14 +451,26 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddModal(true)}
-          className="shrink-0 hallmark-btn-primary text-sm"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{isHe ? 'הוספת עסק לקהילה' : 'Add Business'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onOpenBusinessStudio && (
+            <button
+              type="button"
+              onClick={onOpenBusinessStudio}
+              className="hallmark-btn-primary text-sm inline-flex items-center gap-1.5"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{isHe ? 'הקמת דף נחיתה לעסק' : 'Create Business Page'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="px-4 py-2.5 rounded-full border border-rule-strong bg-paper hover:bg-paper-2 text-xs sm:text-sm font-bold text-ink inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isHe ? 'רישום בסיסי בחינם' : 'Free Basic Listing'}</span>
+          </button>
+        </div>
       </section>
 
       {/* Simple, Non-Technical Filter Card */}

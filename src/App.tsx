@@ -17,6 +17,7 @@ import {
   Sparkles,
   KeyRound,
   Home,
+  Store,
 } from 'lucide-react';
 import {
   LuzEntity,
@@ -105,11 +106,13 @@ import { AdminView } from './components/AdminView';
 import { EventsManagerView } from './components/EventsManagerView';
 import { BookingModal } from './components/BookingModal';
 import { PricingView } from './components/PricingView';
+import { BusinessPageStudioView } from './components/BusinessPageStudioView';
 
 type ActiveTab =
   | 'explore'
   | 'homes'
   | 'businesses'
+  | 'business_studio'
   | 'pricing'
   | 'ben'
   | 'youth_center'
@@ -275,6 +278,7 @@ export function App() {
         tab === 'youth_center' ||
         tab === 'beit_bina' ||
         tab === 'businesses' ||
+        tab === 'business_studio' ||
         tab === 'homes' ||
         tab === 'pricing' ||
         tab === 'explore' ||
@@ -285,6 +289,7 @@ export function App() {
       if (params.get('edit_event') || params.get('edit') || params.get('add_for_biz'))
         return 'events_admin';
       if (params.get('biz') || params.get('business') || window.location.hash.startsWith('#biz')) return 'businesses';
+      if (window.location.hash === '#build-page' || window.location.hash === '#studio') return 'business_studio';
       if (window.location.hash === '#homes' || window.location.hash === '#rentals') return 'homes';
       if (params.get('bina_gate') || window.location.hash === '#beit-bina' || window.location.hash === '#bina')
         return 'beit_bina';
@@ -297,6 +302,7 @@ export function App() {
   const [initialYouthEventId, setInitialYouthEventId] = useState<string | null>(null);
   const [initialBeitBinaEventId, setInitialBeitBinaEventId] = useState<string | null>(null);
   const [initialEditEntityId, setInitialEditEntityId] = useState<string | null>(null);
+  const [studioCreateNew, setStudioCreateNew] = useState<boolean>(false);
   const [initialNewEntityPreset, setInitialNewEntityPreset] = useState<Partial<LuzEntity> | null>(null);
   const [authorizedBusinessId, setAuthorizedBusinessIdState] = useState<string | null>(() =>
     getAuthorizedBusinessId()
@@ -1598,6 +1604,39 @@ export function App() {
             onSelectEntity={(ent) => setSelectedEntity(ent)}
             onEditEvent={handleEditEventFromProfile}
             onAddEventForBusiness={handleAddEventForBusiness}
+            onOpenBusinessStudio={() => {
+              setStudioCreateNew(true);
+              setActiveTab('business_studio');
+            }}
+          />
+        )}
+
+        {activeTab === 'business_studio' && (
+          <BusinessPageStudioView
+            lang={lang}
+            businesses={businesses}
+            entities={entities}
+            authorizedBusiness={
+              studioCreateNew
+                ? null
+                : businesses.find((b) => b.id === authorizedBusinessId) || null
+            }
+            isSuperAdmin={isSuperAdmin}
+            initialCreateNew={studioCreateNew}
+            onSaveNewBusiness={(newBiz) => {
+              handleAddBusiness(newBiz);
+              setAuthorizedBusinessId(newBiz.id);
+              setAuthorizedBusinessIdState(newBiz.id);
+              setPendingAuthBusinessId(null);
+              setStudioCreateNew(false);
+            }}
+            onUpdateBusiness={handleUpdateBusiness}
+            onAddEntity={handleAddEntity}
+            onUpdateEntity={handleUpdateEntity}
+            onDeleteEntity={handleDeleteEntity}
+            onOpenPricing={() => setActiveTab('pricing')}
+            onOpenFullEventsManager={() => setActiveTab('events_admin')}
+            onBackToBusinesses={() => setActiveTab('businesses')}
           />
         )}
 
@@ -1742,6 +1781,29 @@ export function App() {
                   <span>{isHe ? 'כניסה לאירועי העסק שלי' : 'Unlock My Business Events'}</span>
                 </button>
               </form>
+
+              <div className="pt-4 border-t border-rule max-w-sm mx-auto space-y-2">
+                <p className="text-xs text-muted">
+                  {isHe
+                    ? 'עדיין לא רשומים ב-WADO או רוצים להקים דף נחיתה חדש לעסק?'
+                    : 'New to WADO or want to launch a dedicated Business Landing Page?'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioCreateNew(true);
+                    setActiveTab('business_studio');
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Store className="w-4 h-4" />
+                  <span>
+                    {isHe
+                      ? 'הקמת דף נחיתה ואירועים לעסק חדש'
+                      : 'Create Your Business Landing Page'}
+                  </span>
+                </button>
+              </div>
             </section>
           )}
 
@@ -1749,7 +1811,30 @@ export function App() {
           (Boolean(authorizedBusinessId) &&
             (!pendingAuthBusinessId || pendingAuthBusinessId === authorizedBusinessId))) &&
           activeTab === 'events_admin' && (
-            <EventsManagerView
+            <div className="space-y-4">
+              <div className="hallmark-plate p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-accent/25 bg-accent/5">
+                <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+                  <Store className="w-4 h-4 text-accent shrink-0" />
+                  <span className="font-semibold text-ink">
+                    {isHe
+                      ? 'רוצים לערוך את דף הנחיתה של העסק, המחירון או יומן התורים (Calendly)?'
+                      : 'Want to customize your Business Landing Page, services menu, or Calendly slots?'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioCreateNew(false);
+                    setActiveTab('business_studio');
+                  }}
+                  className="hallmark-btn-primary !px-4 !py-2 text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+                >
+                  <Store className="w-3.5 h-3.5" />
+                  <span>{isHe ? 'מעבר ל-Landing Page Studio' : 'Open Landing Page Studio'}</span>
+                </button>
+              </div>
+
+              <EventsManagerView
               entities={entities}
               lang={lang}
               appEnv={appEnv}
@@ -1776,6 +1861,7 @@ export function App() {
                 setPendingAuthBusinessId(null);
               }}
             />
+            </div>
           )}
 
         {isSuperAdmin && activeTab === 'provider' && (
@@ -1791,6 +1877,10 @@ export function App() {
           <PricingView
             lang={lang}
             onNavigateToProvider={() => setActiveTab('events_admin')}
+            onOpenBusinessStudio={() => {
+              setStudioCreateNew(!authorizedBusinessId);
+              setActiveTab('business_studio');
+            }}
           />
         )}
 

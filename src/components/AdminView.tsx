@@ -1966,6 +1966,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {biz.landingPageRequested &&
+                            !biz.setupFeePaid &&
+                            !biz.isFoundingPartner && (
+                              <span className="px-2 py-1 rounded-md bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">
+                                {isHe ? '🔔 ביקש דף נחיתה (₹1,000)' : '🔔 Page Requested'}
+                              </span>
+                            )}
                           <label
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-sand-300 bg-white text-xs font-semibold text-canopy-900 cursor-pointer"
                             title={isHe ? 'דף נחיתה פעיל (₹1,000 שולם / אושר)' : 'Dedicated Landing Page Enabled'}

@@ -59,6 +59,11 @@ export function syncSeoAndStructuredData(params: {
           ? `אינדקס בעלי עסקים ומטפלים בדרום גואה | ${BRAND.name}`
           : `Verified Local Businesses & Therapists in South Goa | ${BRAND.name}`;
         break;
+      case 'business_studio':
+        title = isHe
+          ? `הקמת דף נחיתה עסקי ואירועים בדרום גואה | ${BRAND.name}`
+          : `Create Your Goa Business Landing Page & Events | ${BRAND.name}`;
+        break;
       case 'pricing':
         title = isHe
           ? `תמחור ופרסום עסקים (₹1,000 הקמת דף + חבילות אירועים) | ${BRAND.name}`
