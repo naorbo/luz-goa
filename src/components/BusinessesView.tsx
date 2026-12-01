@@ -62,6 +62,7 @@ interface BusinessesViewProps {
   lang: Language;
   appEnv: AppEnvironment;
   isAdmin?: boolean;
+  authorizedBusinessId?: string | null;
   defaultUserName: string;
   defaultUserPhone: string;
   onAddBusiness: (biz: CommunityBusiness) => void;
@@ -171,6 +172,7 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
   lang,
   appEnv,
   isAdmin = false,
+  authorizedBusinessId = null,
   defaultUserName,
   defaultUserPhone,
   onAddBusiness,
@@ -225,11 +227,16 @@ export const BusinessesView: React.FC<BusinessesViewProps> = ({
           b.id.toLowerCase().includes(bizId.toLowerCase()) ||
           b.businessNameEn.toLowerCase().includes(bizId.toLowerCase())
       );
-      if (match && (hasDedicatedLandingPage(match) || isAdmin)) {
+      if (
+        match &&
+        (hasDedicatedLandingPage(match) ||
+          isAdmin ||
+          (authorizedBusinessId && match.id === authorizedBusinessId))
+      ) {
         setProfileBusiness(match);
       }
     }
-  }, [businesses, isAdmin]);
+  }, [businesses, isAdmin, authorizedBusinessId]);
 
   // Booking inside Business Modal
   const [selectedOfferId, setSelectedOfferId] = useState<string>('');

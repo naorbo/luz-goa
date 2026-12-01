@@ -721,3 +721,106 @@ export async function sendTestAlertAllChannels(
 
   return dispatchLeadReferralAlerts(testEvent, config, { forceSend: true, lang });
 }
+
+/**
+ * Dispatches an instant alert to WADO Operations (WhatsApp Ops group via Render daemon,
+ * plus configured GAS webhook / Telegram) whenever a new Business Landing Page is created.
+ */
+export async function dispatchNewLandingPageOpsAlert(
+  business: CommunityBusiness,
+  config: NotificationChannelsConfig,
+  env: AppEnvironment = 'prod'
+): Promise<void> {
+  if (env === 'test' && !config.sendRealAlertsInTestEnv) {
+    return;
+  }
+
+  const landingPageUrl = `${BRAND.canonicalUrl}/?tab=businesses&biz=${encodeURIComponent(
+    business.id
+  )}`;
+
+  const payload = {
+    type: 'landing_page_created',
+    actionType: 'landing_page_created',
+    id: `lp-${business.id}`,
+    referralCode: `LP-${business.id.slice(-8).toUpperCase()}`,
+    environment: env,
+    timestamp: new Date().toISOString(),
+    landingPageUrl,
+    business: {
+      id: business.id,
+      businessNameHe: business.businessNameHe,
+      businessNameEn: business.businessNameEn,
+      ownerNameHe: business.ownerNameHe,
+      ownerNameEn: business.ownerNameEn,
+      ownerEmail: business.ownerEmail || '',
+      phone: business.phone,
+      category: business.category,
+      area: business.area,
+      setupFeePaid: Boolean(business.setupFeePaid || business.isFoundingPartner),
+      planTier: business.planTier || 'free',
+    },
+    provider: {
+      id: business.id,
+      nameHe: business.businessNameHe,
+      nameEn: business.businessNameEn,
+      ownerOrHost: business.ownerNameEn || business.ownerNameHe,
+      phone: business.phone,
+      category: business.category,
+      onboarded: true,
+    },
+    serviceOrDateSummary: `New Business Landing Page: ${business.businessNameEn || business.businessNameHe} (${business.area}) · ${landingPageUrl}`,
+  };
+
+  const renderBotUrl = 'https://wado-tcpf.onrender.com/webhook/booking';
+  const tasks: Promise<unknown>[] = [
+    fetch(renderBotUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch((err) => {
+      console.warn('[Wado Ops Landing Page Push] Render daemon dispatch warning:', err);
+    }),
+  ];
+
+  if (config.enableWebhook && config.webhookUrl.trim()) {
+    const webhookUrl = config.webhookUrl.trim();
+    tasks.push(
+      fetch(webhookUrl, {
+        method: 'POST',
+        mode: isGoogleAppsScriptUrl(webhookUrl) ? 'no-cors' : 'cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      }).catch(() => {})
+    );
+  }
+
+  if (
+    config.enableTelegram &&
+    config.telegramBotToken.trim() &&
+    config.telegramChatId.trim()
+  ) {
+    const text = [
+      `🚀 דף נחיתה עסקי חדש הוקם ב-WADO!`,
+      `🏢 עסק: ${business.businessNameHe} / ${business.businessNameEn}`,
+      `👤 בעלים: ${business.ownerNameHe} (${business.phone})`,
+      `📍 אזור: ${business.area} | קטגוריה: ${business.category}`,
+      `🔗 קישור לדף: ${landingPageUrl}`,
+    ].join('\n');
+    tasks.push(
+      fetch(`https://api.telegram.org/bot${config.telegramBotToken.trim()}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: config.telegramChatId.trim(),
+          text,
+        }),
+        keepalive: true,
+      }).catch(() => {})
+    );
+  }
+
+  await Promise.allSettled(tasks);
+}

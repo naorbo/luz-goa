@@ -168,6 +168,39 @@ async function dispatchWadoBookingAlert(payload) {
     return { ok: true, deduplicated: true };
   }
 
+  const isLandingPageCreated =
+    payload.type === 'landing_page_created' ||
+    payload.actionType === 'landing_page_created';
+
+  if (isLandingPageCreated) {
+    const landingBiz = payload.business || payload.provider || {};
+    const landingUrl =
+      payload.landingPageUrl ||
+      (landingBiz.id
+        ? `https://www.wado.world/?tab=businesses&biz=${encodeURIComponent(landingBiz.id)}`
+        : 'https://www.wado.world/?tab=businesses');
+    const opsMsg = [
+      `🚀 *New Business Landing Page Created — WADO Operations*`,
+      `🏢 *Business:* ${landingBiz.businessNameEn || landingBiz.nameEn || 'N/A'}${landingBiz.businessNameHe ? ` / ${landingBiz.businessNameHe}` : ''}`,
+      `👤 *Owner:* ${landingBiz.ownerNameEn || landingBiz.ownerNameHe || 'N/A'}`,
+      `📞 *WhatsApp:* ${landingBiz.phone || 'N/A'}`,
+      landingBiz.ownerEmail ? `📧 *Gmail:* ${landingBiz.ownerEmail}` : '',
+      landingBiz.category ? `🏷️ *Category:* ${landingBiz.category}` : '',
+      landingBiz.area ? `📍 *Area:* ${landingBiz.area}` : '',
+      `💳 *Billing Status:* ${landingBiz.setupFeePaid ? 'Paid / Active' : 'Pending ₹1,000 Setup Activation'}`,
+      `🔗 *Landing Page Link:* ${landingUrl}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    return await sendOrQueueGroupAlert({
+      groupJid: WADO_OPERATIONS_GROUP_JID,
+      recipientName: 'Wado - operations',
+      messages: [opsMsg],
+      referralCode: ref || `LP-${landingBiz.id || Date.now()}`,
+    });
+  }
+
   const isSignup =
     payload.type === 'signup' ||
     payload.actionType === 'youth_center_signup' ||

@@ -275,8 +275,11 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
     setIsEditorOpen(true);
   };
 
-  // Open Editor for Modifying Existing Event
+  // Open Editor for Modifying Existing Event (strictly scoped to own events for business hosts)
   const handleOpenEditModal = (item: LuzEntity) => {
+    if (isScopedBusinessHost && item.businessId !== authorizedBusinessId) {
+      return;
+    }
     setEditingEntityId(item.id);
     setFormBusinessId(item.businessId);
     setFormTitleHe(item.titleHe || '');
@@ -314,7 +317,7 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
   React.useEffect(() => {
     if (initialEditingEntityId) {
       const match = entities.find((e) => e.id === initialEditingEntityId);
-      if (match) {
+      if (match && (!isScopedBusinessHost || match.businessId === authorizedBusinessId)) {
         handleOpenEditModal(match);
       }
       onClearInitialState?.();
@@ -322,10 +325,13 @@ export const EventsManagerView: React.FC<EventsManagerViewProps> = ({
       handleOpenCreateModal(initialNewEntityPreset);
       onClearInitialState?.();
     }
-  }, [initialEditingEntityId, initialNewEntityPreset, entities]);
+  }, [initialEditingEntityId, initialNewEntityPreset, entities, isScopedBusinessHost, authorizedBusinessId]);
 
-  // Duplicate Event
+  // Duplicate Event (strictly scoped to own events for business hosts)
   const handleDuplicateEvent = (item: LuzEntity) => {
+    if (isScopedBusinessHost && item.businessId !== authorizedBusinessId) {
+      return;
+    }
     handleOpenEditModal(item);
     setEditingEntityId(null); // will create a new record
     setFormTitleHe(`${item.titleHe} (העתק)`);

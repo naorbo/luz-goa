@@ -66,6 +66,26 @@ service cloud.firestore {
       return val in ['Patnem', 'Palolem', 'Colomb', 'Agonda', 'Galgibaga', 'Canacona'];
     }
 
+    // Strict URL guard: empty or https:// only (blocks javascript:, data:text/html, vbscript:)
+    function isSafeUrlOrEmpty(val) {
+      return val == '' || (
+        val is string &&
+        val.size() <= 1500 &&
+        val.matches('^https://.*') &&
+        !val.matches('.*<\\s*script.*')
+      );
+    }
+
+    // Strict Image guard: empty, https:// URL, or compressed raster base64 (JPG/PNG/WebP <= 180KB; blocks SVG/HTML)
+    function isSafeImageOrEmpty(val) {
+      return val == '' || (
+        val is string && (
+          (val.size() <= 1500 && val.matches('^https://.*')) ||
+          (val.size() <= 180000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        )
+      );
+    }
+
     // Rate-limit state tracking collection (2-second minimum write cooldown per bucket)
     match /rate_limits/{bucketId} {
       allow read: if isSignedIn();
@@ -97,6 +117,10 @@ service cloud.firestore {
         && request.resource.data.priceAmount >= 0
         && request.resource.data.priceAmount <= 500000
         && request.resource.data.priceCurrency in ['INR', 'ILS', 'USD', 'FREE', 'CONTACT']
+        && isSafeImageOrEmpty(request.resource.data.get('imageUrl', ''))
+        && isSafeUrlOrEmpty(request.resource.data.get('mapUrl', ''))
+        && isSafeUrlOrEmpty(request.resource.data.get('websiteUrl', ''))
+        && isSafeUrlOrEmpty(request.resource.data.get('whatsappGroupUrl', ''))
         && request.resource.data.keys().size() <= 45;
       allow update: if isValidEnv(env) && (
         isAdmin() ||
@@ -144,16 +168,34 @@ service cloud.firestore {
         && isSafeString(request.resource.data.ownerNameHe, 2, 100)
         && isValidPhone(request.resource.data.phone)
         && isValidGoaArea(request.resource.data.area)
-        && request.resource.data.keys().size() <= 45;
+        && isSafeImageOrEmpty(request.resource.data.get('imageUrl', ''))
+        && isSafeImageOrEmpty(request.resource.data.get('posterUrl', ''))
+        && isSafeUrlOrEmpty(request.resource.data.get('mapUrl', ''))
+        && isSafeUrlOrEmpty(request.resource.data.get('websiteUrl', ''))
+        && isSafeUrlOrEmpty(request.resource.data.get('whatsappGroupUrl', ''))
+        // Billing integrity: non-admins cannot self-approve paid plans or landing pages on create
+        && (isAdmin() || (
+          request.resource.data.get('setupFeePaid', false) == false &&
+          request.resource.data.get('isFoundingPartner', false) == false &&
+          request.resource.data.get('planTier', 'free') == 'free'
+        ))
+        && request.resource.data.keys().size() <= 50;
       allow update: if isValidEnv(env) && (
         isAdmin() ||
-        isBusinessOwner(env, businessId) ||
-        // Customers booking a business slot cannot modify phone, owner, ownerEmail, or verified badge
+        (isBusinessOwner(env, businessId)
+         && isSafeImageOrEmpty(request.resource.data.get('imageUrl', ''))
+         && isSafeImageOrEmpty(request.resource.data.get('posterUrl', ''))
+         && isSafeUrlOrEmpty(request.resource.data.get('mapUrl', ''))
+         && isSafeUrlOrEmpty(request.resource.data.get('websiteUrl', ''))
+         && isSafeUrlOrEmpty(request.resource.data.get('whatsappGroupUrl', ''))
+         // Business owners cannot self-escalate billing tier, setupFeePaid, or verified status
+         && request.resource.data.get('setupFeePaid', false) == resource.data.get('setupFeePaid', false)
+         && request.resource.data.get('isFoundingPartner', false) == resource.data.get('isFoundingPartner', false)
+         && request.resource.data.get('planTier', 'free') == resource.data.get('planTier', 'free')
+         && request.resource.data.get('verifiedCommunityMember', false) == resource.data.get('verifiedCommunityMember', false)) ||
+        // Customers booking a business slot can ONLY update bookedSlots
         (request.resource.data.id == resource.data.id
-         && request.resource.data.phone == resource.data.phone
-         && request.resource.data.ownerNameHe == resource.data.ownerNameHe
-         && request.resource.data.get('ownerEmail', '') == resource.data.get('ownerEmail', '')
-         && request.resource.data.verifiedCommunityMember == resource.data.verifiedCommunityMember)
+         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bookedSlots']))
       );
       allow delete: if isValidEnv(env) && isAdmin();
     }
@@ -194,7 +236,7 @@ service cloud.firestore {
       allow create: if isValidEnv(env)
         && request.resource.data.id == referralId
         && isSafeString(request.resource.data.referralCode, 6, 32)
-        && request.resource.data.referralCode.matches('^LUZ-[0-9]{4}-[A-Z0-9]{4}$')
+        && request.resource.data.referralCode.matches('^(LUZ|WADO)-[0-9]{4}-[A-Z0-9]{4}$')
         && request.resource.data.actionType in [
           'whatsapp_click', 'website_click', 'group_join',
           'phone_call', 'slot_booking', 'youth_center_signup'

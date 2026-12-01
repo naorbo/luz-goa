@@ -44,6 +44,14 @@ import {
   buildBillingWhatsAppUrl,
   LANDING_PAGE_SETUP_FEE_INR,
 } from '../utils/billingPlans';
+import {
+  enforceRateLimit,
+  validateSafeImageUpload,
+  sanitizeSafeUrl,
+  sanitizeAndValidatePhone,
+  isValidEmail,
+  MAX_COMPRESSED_IMAGE_DATA_URL_LENGTH,
+} from '../utils/securityGuard';
 
 interface BusinessPageStudioViewProps {
   lang: Language;
@@ -54,6 +62,7 @@ interface BusinessPageStudioViewProps {
   initialCreateNew?: boolean;
   onSaveNewBusiness: (newBiz: CommunityBusiness) => void;
   onUpdateBusiness: (updatedBiz: CommunityBusiness) => void;
+  onNewLandingPageCreated?: (newBiz: CommunityBusiness) => void;
   onAddEntity: (newEntity: LuzEntity) => void;
   onUpdateEntity: (updatedEntity: LuzEntity) => void;
   onDeleteEntity: (entityId: string) => void;
@@ -183,6 +192,7 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
   initialCreateNew = false,
   onSaveNewBusiness,
   onUpdateBusiness,
+  onNewLandingPageCreated,
   onAddEntity,
   onUpdateEntity,
   onDeleteEntity,
@@ -192,7 +202,7 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
 }) => {
   const isHe = lang === 'he';
 
-  // Determine which business is being edited (null = creating a brand new business)
+  // Determine which business is being edited (strictly isolated for non-SuperAdmin!)
   const [selectedBizId, setSelectedBizId] = useState<string>(() => {
     if (initialCreateNew && !authorizedBusiness) return '__new__';
     if (authorizedBusiness) return authorizedBusiness.id;
@@ -205,14 +215,21 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
     }
   }, [authorizedBusiness, initialCreateNew, selectedBizId]);
 
-  const existingBiz = useMemo(
-    () => (selectedBizId === '__new__' ? null : businesses.find((b) => b.id === selectedBizId) || authorizedBusiness || null),
-    [selectedBizId, businesses, authorizedBusiness]
-  );
+  const existingBiz = useMemo(() => {
+    if (selectedBizId === '__new__') return null;
+    if (!isSuperAdmin) {
+      return authorizedBusiness && authorizedBusiness.id === selectedBizId
+        ? businesses.find((b) => b.id === authorizedBusiness.id) || authorizedBusiness
+        : null;
+    }
+    return businesses.find((b) => b.id === selectedBizId) || authorizedBusiness || null;
+  }, [selectedBizId, businesses, authorizedBusiness, isSuperAdmin]);
 
   const [activeStep, setActiveStep] = useState<StudioStep>('brand');
+  const [stepErrors, setStepErrors] = useState<string[]>([]);
   const [showLivePreview, setShowLivePreview] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [savedLandingUrl, setSavedLandingUrl] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
   // Business Form State
@@ -452,12 +469,15 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
     assembledBusiness.id
   )}`;
 
+  // Strictly scoped to this business only (never displays other businesses' events)
   const businessEvents = useMemo(
     () =>
-      entities.filter(
-        (e) => e.businessId === assembledBusiness.id && e.moderationStatus !== 'archived'
-      ),
-    [entities, assembledBusiness.id]
+      existingBiz
+        ? entities.filter(
+            (e) => e.businessId === existingBiz.id && e.moderationStatus !== 'archived'
+          )
+        : [],
+    [entities, existingBiz]
   );
 
   const quotaStatus = useMemo(
@@ -495,40 +515,262 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
     bookingMode: 'request',
   });
 
-  const handleSaveBusinessPage = (showAlert = true): boolean => {
-    if (!businessNameHe.trim() && !businessNameEn.trim()) {
-      alert(isHe ? 'נא להזין את שם העסק (בעברית או באנגלית).' : 'Please enter your business name.');
-      setActiveStep('brand');
-      return false;
+  // Secure Image Upload Helper: Rate Limit + MIME/Extension/Magic Bytes + Size Ceiling
+  const handleSecureImageUpload = async (
+    file: File | undefined,
+    onSuccess: (dataUrl: string) => void
+  ) => {
+    if (!file) return;
+    const rl = enforceRateLimit('file_upload');
+    if (!rl.allowed) {
+      setStepErrors([isHe ? rl.errorHe || 'מגבלת העלאת קבצים' : rl.errorEn || 'Upload rate limit exceeded']);
+      return;
     }
-    if (!phone.replace(/[^0-9]/g, '') || phone.replace(/[^0-9]/g, '').length < 8) {
-      alert(
+    const validation = await validateSafeImageUpload(file);
+    if (!validation.valid) {
+      setStepErrors([
         isHe
-          ? 'נא להזין מספר וואטסאפ תקין עם קידומת מדינה (למשל 9198... או 9725...).'
-          : 'Please enter a valid WhatsApp phone number including country code (e.g. 9198... or 9725...).'
-      );
-      setActiveStep('contact');
-      return false;
+          ? validation.errorHe || 'קובץ התמונה אינו תקין.'
+          : validation.errorEn || 'Invalid image file.',
+      ]);
+      return;
     }
+    try {
+      let dataUrl = await compressImageFileToDataUrl(file, 840, 0.72);
+      if (dataUrl.length > MAX_COMPRESSED_IMAGE_DATA_URL_LENGTH) {
+        dataUrl = await compressImageFileToDataUrl(file, 640, 0.58);
+      }
+      if (dataUrl.length > MAX_COMPRESSED_IMAGE_DATA_URL_LENGTH) {
+        setStepErrors([
+          isHe
+            ? 'התמונה כבדה מדי גם לאחר דחיסה (מקסימום 120KB). נסו תמונה קטנה יותר.'
+            : 'Image is still too large after compression (max 120KB). Please choose a smaller photo.',
+        ]);
+        return;
+      }
+      setStepErrors([]);
+      onSuccess(dataUrl);
+    } catch {
+      setStepErrors([
+        isHe ? 'שגיאה בעיבוד התמונה. נסו קובץ JPG/PNG/WebP תקין.' : 'Failed to process image. Use a valid JPG/PNG/WebP file.',
+      ]);
+    }
+  };
+
+  // Per-step Wizard Validation before advancing to the next tab
+  const validateStep = (step: StudioStep): string[] => {
+    const errs: string[] = [];
+
+    if (step === 'brand') {
+      const hasName = businessNameHe.trim().length >= 2 || businessNameEn.trim().length >= 2;
+      if (!hasName) {
+        errs.push(
+          isHe
+            ? 'יש להזין שם עסק (לפחות 2 תווים בעברית או באנגלית).'
+            : 'Business name is required (at least 2 characters in English or Hebrew).'
+        );
+      }
+      const hasOwner = ownerNameHe.trim().length >= 2 || ownerNameEn.trim().length >= 2;
+      if (!hasOwner) {
+        errs.push(
+          isHe
+            ? 'יש להזין את שם בעל/ת העסק או המנחה (לפחות 2 תווים).'
+            : 'Owner or practitioner name is required (at least 2 characters).'
+        );
+      }
+      const hasBio = bioHe.trim().length >= 10 || bioEn.trim().length >= 10;
+      if (!hasBio) {
+        errs.push(
+          isHe
+            ? 'יש להזין תיאור קצר על העסק (לפחות 10 תווים בעברית או באנגלית).'
+            : 'Please provide a short business bio/description (at least 10 characters).'
+        );
+      }
+      if (ownerEmail.trim() && !isValidEmail(ownerEmail)) {
+        errs.push(
+          isHe
+            ? 'כתובת ה-Gmail שהוזנה אינה תקינה.'
+            : 'The entered owner Gmail address is not valid.'
+        );
+      }
+      if (imageUrl.trim() && !sanitizeSafeUrl(imageUrl, { allowDataImage: true }).valid) {
+        errs.push(
+          isHe
+            ? 'קישור תמונת הקאבר אינו תקין או אינו מאובטח (חובה https:// או תמונת JPG/PNG/WebP תקינה).'
+            : 'Cover photo URL is invalid or unsafe (must be https:// or a valid uploaded JPG/PNG/WebP image).'
+        );
+      }
+      if (posterUrl.trim() && !sanitizeSafeUrl(posterUrl, { allowDataImage: true }).valid) {
+        errs.push(
+          isHe
+            ? 'קישור הפוסטר אינו תקין או אינו מאובטח (חובה https:// או תמונה שהועלתה).'
+            : 'Poster image URL is invalid or unsafe (must be https:// or uploaded image).'
+        );
+      }
+    }
+
+    if (step === 'contact') {
+      const phoneCheck = sanitizeAndValidatePhone(phone);
+      if (!phoneCheck.valid || phoneCheck.cleaned.replace(/\D/g, '').length < 8) {
+        errs.push(
+          isHe
+            ? 'יש להזין מספר וואטסאפ תקין כולל קידומת מדינה (8–15 ספרות, למשל 9198... או 9725...).'
+            : 'A valid WhatsApp phone number with country code is required (8–15 digits, e.g. 9198... or 9725...).'
+        );
+      }
+      const hasLocation =
+        locationDetailsHe.trim().length >= 3 || locationDetailsEn.trim().length >= 3;
+      if (!hasLocation) {
+        errs.push(
+          isHe
+            ? 'יש להזין הכוונה למיקום העסק (לפחות 3 תווים).'
+            : 'Please enter location details / landmark (at least 3 characters).'
+        );
+      }
+      if (mapUrl.trim() && !sanitizeSafeUrl(mapUrl).valid) {
+        errs.push(
+          isHe
+            ? 'קישור Google Maps חייב להתחיל ב-https://.'
+            : 'Google Maps link must be a valid https:// URL.'
+        );
+      }
+      if (websiteUrl.trim() && !sanitizeSafeUrl(websiteUrl).valid) {
+        errs.push(
+          isHe
+            ? 'קישור האתר חייב להתחיל ב-https://.'
+            : 'Website URL must be a valid https:// URL.'
+        );
+      }
+      if (whatsappGroupUrl.trim() && !sanitizeSafeUrl(whatsappGroupUrl).valid) {
+        errs.push(
+          isHe
+            ? 'קישור קבוצת הוואטסאפ חייב להתחיל ב-https://.'
+            : 'WhatsApp group URL must be a valid https:// URL.'
+        );
+      }
+      if (
+        instagramHandle.trim() &&
+        !/^@?[a-zA-Z0-9._]{2,40}$/.test(instagramHandle.trim())
+      ) {
+        errs.push(
+          isHe
+            ? 'שם משתמש אינסטגרם יכול להכיל רק אותיות באנגלית, ספרות, נקודה וקו תחתון.'
+            : 'Instagram handle may only contain letters, numbers, dots, and underscores.'
+        );
+      }
+    }
+
+    if (step === 'services') {
+      servicesMenu.forEach((srv, idx) => {
+        if (!srv.nameHe.trim() && !srv.nameEn.trim()) {
+          errs.push(
+            isHe
+              ? `שירות #${idx + 1} חסר שם (נא למלא בעברית או באנגלית, או להסיר אותו).`
+              : `Service #${idx + 1} is missing a name (fill in EN/HE or remove it).`
+          );
+        }
+        if (
+          srv.priceCurrency !== 'FREE' &&
+          srv.priceCurrency !== 'CONTACT' &&
+          (isNaN(Number(srv.priceAmount)) || Number(srv.priceAmount) < 0 || Number(srv.priceAmount) > 500000)
+        ) {
+          errs.push(
+            isHe
+              ? `שירות #${idx + 1} כולל מחיר לא תקין.`
+              : `Service #${idx + 1} has an invalid price.`
+          );
+        }
+      });
+
+      if (!isNonAppointmentCategory && availability.enabled) {
+        if (availableDays.length === 0) {
+          errs.push(
+            isHe
+              ? 'יומן Calendly מופעל — יש לבחור לפחות יום פעילות אחד.'
+              : 'Calendly self-booking is enabled — please select at least one active day.'
+          );
+        }
+        const wins = availability.defaultWindows || [];
+        const hasInvalidWin = wins.some((w) => !w.start || !w.end || w.start >= w.end);
+        if (wins.length === 0 || hasInvalidWin) {
+          errs.push(
+            isHe
+              ? 'יש להגדיר טווח שעות תקין ביומן (שעת התחלה מוקדמת משעת הסיום).'
+              : 'Please configure valid availability hours (start time before end time).'
+          );
+        }
+      }
+    }
+
+    return errs;
+  };
+
+  const STEP_ORDER: StudioStep[] = ['brand', 'contact', 'services', 'events'];
+
+  const handleGoToStep = (targetStep: StudioStep) => {
+    const currentIdx = STEP_ORDER.indexOf(activeStep);
+    const targetIdx = STEP_ORDER.indexOf(targetStep);
+
+    // Moving backwards is always allowed
+    if (targetIdx <= currentIdx) {
+      setStepErrors([]);
+      setActiveStep(targetStep);
+      return;
+    }
+
+    // Validate every step up to targetIdx - 1 before advancing
+    for (let i = 0; i < targetIdx; i++) {
+      const stepToCheck = STEP_ORDER[i];
+      const errs = validateStep(stepToCheck);
+      if (errs.length > 0) {
+        setActiveStep(stepToCheck);
+        setStepErrors(errs);
+        return;
+      }
+    }
+
+    setStepErrors([]);
+    setActiveStep(targetStep);
+  };
+
+  const handleSaveBusinessPage = (showAlert = true): boolean => {
+    const requiredSteps: StudioStep[] = ['brand', 'contact', 'services'];
+    for (const st of requiredSteps) {
+      const errs = validateStep(st);
+      if (errs.length > 0) {
+        setActiveStep(st);
+        setStepErrors(errs);
+        return false;
+      }
+    }
+
+    setStepErrors([]);
+    const isBrandNew = !existingBiz;
 
     if (existingBiz) {
       onUpdateBusiness(assembledBusiness);
     } else {
       onSaveNewBusiness(assembledBusiness);
       setSelectedBizId(assembledBusiness.id);
+      onNewLandingPageCreated?.(assembledBusiness);
     }
+
+    const landingUrl = `https://www.wado.world/?tab=businesses&biz=${encodeURIComponent(
+      assembledBusiness.id
+    )}`;
+    setSavedLandingUrl(landingUrl);
 
     if (showAlert) {
       setSaveToast(
         isHe
-          ? isLandingLive
-            ? 'דף הנחיתה נשמר ועודכן באוויר!'
-            : 'פרטי העסק וטיוטת דף הנחיתה נשמרו בהצלחה!'
-          : isLandingLive
-            ? 'Landing Page saved and live!'
-            : 'Business profile & Landing Page draft saved!'
+          ? isBrandNew
+            ? 'העסק נשמר בהצלחה והתראה נשלחה ל-WADO Operations!'
+            : 'פרטי דף הנחיתה נשמרו ועודכנו בהצלחה!'
+          : isBrandNew
+            ? 'Business page saved & WADO Operations has been notified!'
+            : 'Business Landing Page saved successfully!'
       );
-      setTimeout(() => setSaveToast(null), 4000);
+      setTimeout(() => setSaveToast(null), 6000);
     }
     return true;
   };
@@ -873,6 +1115,92 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
           </div>
         )}
 
+        {/* Prominent New Landing Page Link Card shown immediately after saving */}
+        {savedLandingUrl && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border-2 border-emerald-500/40 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 text-sm font-bold text-emerald-900">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    {isHe
+                      ? 'הקישור לדף הנחיתה של העסק שלך מוכן!'
+                      : 'Your Business Landing Page Link is Ready!'}
+                  </span>
+                </div>
+                <a
+                  href={savedLandingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  dir="ltr"
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-bold text-accent hover:underline break-all"
+                >
+                  <span>{savedLandingUrl}</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
+                {!isLandingLive && (
+                  <p className="text-[11px] text-ink-2">
+                    {isHe
+                      ? 'כבעל/ת העסק המחובר/ת תוכלו לפתוח ולצפות בקישור מיידית. חשיפה לציבור הרחב תיפתח ברגע שאדמין WADO יאשר את הפעלת הדף (₹1,000 חד-פעמי).'
+                      : 'As the signed-in owner you can open this link right away. Public access unlocks as soon as WADO Admin activates your ₹1,000 setup.'}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href={savedLandingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hallmark-btn-primary !px-3.5 !py-2 text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{isHe ? 'פתיחת דף הנחיתה' : 'Open Landing Page'}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(savedLandingUrl);
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 2500);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-500/40 text-xs font-bold text-emerald-900 hover:bg-emerald-50"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>
+                    {copiedLink
+                      ? isHe
+                        ? 'הועתק!'
+                        : 'Copied!'
+                      : isHe
+                        ? 'העתקת קישור'
+                        : 'Copy Link'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Inline Wizard Validation Errors */}
+        {stepErrors.length > 0 && (
+          <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-700 space-y-1.5">
+            <div className="text-xs sm:text-sm font-bold flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>
+                {isHe
+                  ? 'יש להשלים או לתקן את הפרטים הבאים לפני המעבר לשלב הבא:'
+                  : 'Please fix the following before continuing:'}
+              </span>
+            </div>
+            <ul className="list-disc list-inside text-xs space-y-0.5">
+              {stepErrors.map((err, i) => (
+                <li key={i}>{err}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* 4-Step Wizard Navigation */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2">
           {steps.map((st) => {
@@ -881,7 +1209,7 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
               <button
                 key={st.id}
                 type="button"
-                onClick={() => setActiveStep(st.id)}
+                onClick={() => handleGoToStep(st.id)}
                 className={`flex items-center gap-2.5 p-3 rounded-xl border text-start transition-all ${
                   active
                     ? 'bg-ink text-paper border-ink shadow-sm'
@@ -1086,17 +1414,13 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
                   <span>{isHe ? 'העלאת תמונה מהמכשיר' : 'Upload Photo'}</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      try {
-                        const dataUrl = await compressImageFileToDataUrl(file);
+                    onChange={(e) => {
+                      void handleSecureImageUpload(e.target.files?.[0], (dataUrl) => {
                         setImageUrl(dataUrl);
-                      } catch {
-                        alert(isHe ? 'שגיאה בטעינת התמונה' : 'Could not load image');
-                      }
+                      });
+                      e.target.value = '';
                     }}
                   />
                 </label>
@@ -1133,17 +1457,13 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
                   <span>{isHe ? 'העלאת פוסטר / תפריט' : 'Upload Poster'}</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      try {
-                        const dataUrl = await compressImageFileToDataUrl(file);
+                    onChange={(e) => {
+                      void handleSecureImageUpload(e.target.files?.[0], (dataUrl) => {
                         setPosterUrl(dataUrl);
-                      } catch {
-                        alert(isHe ? 'שגיאה בטעינת הפוסטר' : 'Could not load poster');
-                      }
+                      });
+                      e.target.value = '';
                     }}
                   />
                 </label>
@@ -1178,7 +1498,7 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
           <div className="flex justify-end pt-2">
             <button
               type="button"
-              onClick={() => setActiveStep('contact')}
+              onClick={() => handleGoToStep('contact')}
               className="hallmark-btn-primary text-sm inline-flex items-center gap-2"
             >
               <span>{isHe ? 'המשך למיקום וקישורים' : 'Next: Location & Contact'}</span>
@@ -1412,7 +1732,7 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setActiveStep('services')}
+              onClick={() => handleGoToStep('services')}
               className="hallmark-btn-primary text-sm inline-flex items-center gap-2"
             >
               <span>{isHe ? 'המשך לשירותים ויומן תורים' : 'Next: Services & Availability'}</span>
@@ -1588,8 +1908,10 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                handleSaveBusinessPage(false);
-                setActiveStep('events');
+                const ok = handleSaveBusinessPage(false);
+                if (ok) {
+                  setActiveStep('events');
+                }
               }}
               className="hallmark-btn-primary text-sm inline-flex items-center gap-2"
             >
@@ -1953,17 +2275,13 @@ export const BusinessPageStudioView: React.FC<BusinessPageStudioViewProps> = ({
                       <span>{isHe ? 'העלאה' : 'Upload'}</span>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          try {
-                            const dataUrl = await compressImageFileToDataUrl(file);
+                        onChange={(e) => {
+                          void handleSecureImageUpload(e.target.files?.[0], (dataUrl) => {
                             setEvImageUrl(dataUrl);
-                          } catch {
-                            // ignore
-                          }
+                          });
+                          e.target.value = '';
                         }}
                       />
                     </label>

@@ -156,6 +156,69 @@ export function sanitizeAndValidatePhone(phone: unknown): { valid: boolean; clea
 export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'] as const;
 export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB strict ceiling
+export const MAX_COMPRESSED_IMAGE_DATA_URL_LENGTH = 160_000; // ~120 KB binary ceiling for Firestore safety
+
+/**
+ * Validates basic email format safely without catastrophic regex backtracking.
+ */
+export function isValidEmail(email: unknown): boolean {
+  if (typeof email !== 'string') return false;
+  const trimmed = email.trim();
+  if (trimmed.length < 5 || trimmed.length > 160) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed);
+}
+
+/**
+ * Strictly validates URLs to prevent XSS (javascript:, vbscript:, data:text/html, data:image/svg+xml).
+ * Allows only https:// URLs, and optionally compressed raster data:image/(jpeg|png|webp);base64 URLs.
+ */
+export function sanitizeSafeUrl(
+  input: unknown,
+  options: { allowDataImage?: boolean; maxLength?: number } = {}
+): { valid: boolean; cleaned: string } {
+  if (typeof input !== 'string') return { valid: true, cleaned: '' };
+  const trimmed = input.trim();
+  if (!trimmed) return { valid: true, cleaned: '' };
+
+  // Block any control characters or whitespace inside URL
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) {
+    return { valid: false, cleaned: '' };
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith('javascript:') ||
+    lower.startsWith('vbscript:') ||
+    lower.startsWith('data:text/html') ||
+    lower.startsWith('data:image/svg')
+  ) {
+    return { valid: false, cleaned: '' };
+  }
+
+  if (options.allowDataImage && lower.startsWith('data:image/')) {
+    const isAllowedRaster =
+      /^data:image\/(jpeg|jpg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(trimmed);
+    if (!isAllowedRaster || trimmed.length > MAX_COMPRESSED_IMAGE_DATA_URL_LENGTH) {
+      return { valid: false, cleaned: '' };
+    }
+    return { valid: true, cleaned: trimmed };
+  }
+
+  const maxLen = options.maxLength ?? 1500;
+  if (trimmed.length > maxLen) {
+    return { valid: false, cleaned: '' };
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') {
+      return { valid: false, cleaned: '' };
+    }
+    return { valid: true, cleaned: parsed.toString() };
+  } catch {
+    return { valid: false, cleaned: '' };
+  }
+}
 
 export interface FileValidationResult {
   valid: boolean;

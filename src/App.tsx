@@ -53,6 +53,7 @@ import {
 import {
   createBookingReferralCode,
   dispatchLeadReferralAlerts,
+  dispatchNewLandingPageOpsAlert,
 } from './utils/referralAndAlerts';
 import { syncSeoAndStructuredData } from './utils/seoAndSchema';
 import {
@@ -897,9 +898,20 @@ export function App() {
   };
 
   const handleUpdateEntity = (updatedEntity: LuzEntity) => {
+    const existing = entities.find((e) => e.id === updatedEntity.id);
+    // Strict tenant isolation: non-admin users can ONLY update their own business events
+    if (!isSuperAdmin && !isYouthCenterAdmin) {
+      if (!authorizedBusinessId || (existing && existing.businessId !== authorizedBusinessId)) {
+        return;
+      }
+    }
     const phoneCheck = sanitizeAndValidatePhone(updatedEntity.hostPhone);
     const sanitized: LuzEntity = {
       ...updatedEntity,
+      businessId:
+        !isSuperAdmin && !isYouthCenterAdmin
+          ? authorizedBusinessId || existing?.businessId
+          : updatedEntity.businessId,
       titleHe: sanitizeInputText(updatedEntity.titleHe, 200),
       titleEn: sanitizeInputText(updatedEntity.titleEn || updatedEntity.titleHe, 200),
       descriptionHe: sanitizeInputText(updatedEntity.descriptionHe, 5000),
@@ -937,6 +949,12 @@ export function App() {
 
   const handleDeleteEntity = (entityId: string) => {
     const existing = entities.find((e) => e.id === entityId);
+    // Strict tenant isolation: non-admin users can ONLY delete their own business events
+    if (!isSuperAdmin && !isYouthCenterAdmin) {
+      if (!authorizedBusinessId || !existing || existing.businessId !== authorizedBusinessId) {
+        return;
+      }
+    }
     setStore((prev) => ({
       ...prev,
       entities: prev.entities.filter((e) => e.id !== entityId),
@@ -974,6 +992,10 @@ export function App() {
       bioHe: sanitizeInputText(newBiz.bioHe, 1500),
       bioEn: sanitizeInputText(newBiz.bioEn || newBiz.bioHe, 1500),
       phone: phoneCheck.valid ? phoneCheck.cleaned : newBiz.phone,
+      // Enforce billing integrity: non-admins cannot self-approve paid plans or landing pages
+      setupFeePaid: isSuperAdmin ? Boolean(newBiz.setupFeePaid) : false,
+      isFoundingPartner: isSuperAdmin ? Boolean(newBiz.isFoundingPartner) : false,
+      planTier: isSuperAdmin ? newBiz.planTier || 'free' : 'free',
     };
 
     setStore((prev) => ({
@@ -1059,12 +1081,26 @@ export function App() {
 
   const handleUpdateBusiness = (updatedBiz: CommunityBusiness) => {
     const prevBiz = businesses.find((b) => b.id === updatedBiz.id);
+    // Strict tenant isolation: non-admin users can only update their own authorized business
+    if (!isSuperAdmin && (!authorizedBusinessId || updatedBiz.id !== authorizedBusinessId)) {
+      return;
+    }
     const sanitizedBiz: CommunityBusiness = {
       ...updatedBiz,
       businessNameHe: sanitizeInputText(updatedBiz.businessNameHe, 150),
+      businessNameEn: sanitizeInputText(updatedBiz.businessNameEn || updatedBiz.businessNameHe, 150),
       ownerNameHe: sanitizeInputText(updatedBiz.ownerNameHe, 100),
+      ownerNameEn: sanitizeInputText(updatedBiz.ownerNameEn || updatedBiz.ownerNameHe, 100),
       ownerEmail: updatedBiz.ownerEmail ? updatedBiz.ownerEmail.trim().toLowerCase() : undefined,
       bioHe: sanitizeInputText(updatedBiz.bioHe, 2000),
+      bioEn: sanitizeInputText(updatedBiz.bioEn || updatedBiz.bioHe, 2000),
+      // Non-admin hosts cannot self-escalate billing tier or paid landing page status
+      setupFeePaid: isSuperAdmin ? updatedBiz.setupFeePaid : prevBiz?.setupFeePaid,
+      isFoundingPartner: isSuperAdmin ? updatedBiz.isFoundingPartner : prevBiz?.isFoundingPartner,
+      planTier: isSuperAdmin ? updatedBiz.planTier : prevBiz?.planTier,
+      verifiedCommunityMember: isSuperAdmin
+        ? updatedBiz.verifiedCommunityMember
+        : prevBiz?.verifiedCommunityMember ?? false,
     };
     setStore((prev) => ({
       ...prev,
@@ -1593,6 +1629,7 @@ export function App() {
             lang={lang}
             appEnv={isSuperAdmin ? appEnv : 'prod'}
             isAdmin={isSuperAdmin}
+            authorizedBusinessId={authorizedBusinessId}
             defaultUserName={userProfile.name}
             defaultUserPhone={userProfile.phone}
             onAddBusiness={handleAddBusiness}
@@ -1614,8 +1651,8 @@ export function App() {
         {activeTab === 'business_studio' && (
           <BusinessPageStudioView
             lang={lang}
-            businesses={businesses}
-            entities={entities}
+            businesses={isSuperAdmin ? businesses : businesses.filter((b) => b.id === authorizedBusinessId)}
+            entities={isSuperAdmin ? entities : entities.filter((e) => Boolean(authorizedBusinessId && e.businessId === authorizedBusinessId))}
             authorizedBusiness={
               studioCreateNew
                 ? null
@@ -1629,6 +1666,9 @@ export function App() {
               setAuthorizedBusinessIdState(newBiz.id);
               setPendingAuthBusinessId(null);
               setStudioCreateNew(false);
+            }}
+            onNewLandingPageCreated={(newBiz) => {
+              void dispatchNewLandingPageOpsAlert(newBiz, notificationConfig, appEnv);
             }}
             onUpdateBusiness={handleUpdateBusiness}
             onAddEntity={handleAddEntity}
@@ -1835,7 +1875,13 @@ export function App() {
               </div>
 
               <EventsManagerView
-              entities={entities}
+              entities={
+                isSuperAdmin
+                  ? entities
+                  : entities.filter(
+                      (e) => Boolean(authorizedBusinessId && e.businessId === authorizedBusinessId)
+                    )
+              }
               lang={lang}
               appEnv={appEnv}
               onAddEntity={handleAddEntity}
