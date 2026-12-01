@@ -34,6 +34,7 @@ let radarHitsCount = 0;
 let discoveryHitsCount = 0;
 let bookingsDispatchedCount = 0;
 let connectionStatus = 'initializing';
+let resolvedWaVersionStr = null;
 let activeUser = null;
 let activeSock = null;
 
@@ -491,6 +492,7 @@ const makeWASocket = baileysPkg.default || baileysPkg;
 const {
   useMultiFileAuthState,
   DisconnectReason,
+  Browsers,
   fetchLatestWaWebVersion,
   fetchLatestBaileysVersion,
 } = baileysPkg;
@@ -1127,6 +1129,7 @@ const server = http.createServer((req, res) => {
           service: 'WADO / LUZ Goa Community WhatsApp Daemon',
           status: 'online',
           whatsappConnection: connectionStatus,
+          resolvedWaVersion: resolvedWaVersionStr,
           connectedAccount: activeUser?.id || null,
           totalMessagesCaptured,
           stats: {
@@ -1482,7 +1485,8 @@ async function startDaemon() {
       if (latest?.version) waVersion = latest.version;
     }
     if (waVersion) {
-      console.log(`[Baileys] Resolved latest WA Web version: ${waVersion.join('.')}`);
+      resolvedWaVersionStr = waVersion.join('.');
+      console.log(`[Baileys] Resolved latest WA Web version: ${resolvedWaVersionStr}`);
     }
   } catch (err) {
     console.warn('[Baileys] Dynamic WA version fetch failed, using bundled default:', err.message);
@@ -1501,7 +1505,7 @@ async function startDaemon() {
       child: () => ({ trace: () => {}, debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }),
     },
     printQRInTerminal: false,
-    browser: ['LUZ Goa Daemon', 'Chrome', '124.0.0'],
+    browser: Browsers && typeof Browsers.ubuntu === 'function' ? Browsers.ubuntu('Chrome') : ['Ubuntu', 'Chrome', '22.04.4'],
     connectTimeoutMs: 60000,
     keepAliveIntervalMs: 20000,
   });
