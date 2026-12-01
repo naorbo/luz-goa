@@ -480,15 +480,20 @@ function resolveSessionDir() {
   throw new Error('No LUZ WhatsApp session directory found!');
 }
 
-// Prepare Baileys
+// Prepare Baileys (prefer latest root @whiskeysockets/baileys)
 let baileysPkg;
 try {
-  baileysPkg = require(path.resolve('services/whatsapp-scraper/node_modules/@whiskeysockets/baileys'));
-} catch (e) {
   baileysPkg = require('@whiskeysockets/baileys');
+} catch (e) {
+  baileysPkg = require(path.resolve('services/whatsapp-scraper/node_modules/@whiskeysockets/baileys'));
 }
 const makeWASocket = baileysPkg.default || baileysPkg;
-const { useMultiFileAuthState, DisconnectReason } = baileysPkg;
+const {
+  useMultiFileAuthState,
+  DisconnectReason,
+  fetchLatestWaWebVersion,
+  fetchLatestBaileysVersion,
+} = baileysPkg;
 
 // Area extractor
 function extractArea(text) {
@@ -1467,7 +1472,24 @@ async function startDaemon() {
   const sessionDir = resolveSessionDir();
   const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
 
+  let waVersion;
+  try {
+    if (typeof fetchLatestWaWebVersion === 'function') {
+      const latest = await fetchLatestWaWebVersion();
+      if (latest?.version) waVersion = latest.version;
+    } else if (typeof fetchLatestBaileysVersion === 'function') {
+      const latest = await fetchLatestBaileysVersion();
+      if (latest?.version) waVersion = latest.version;
+    }
+    if (waVersion) {
+      console.log(`[Baileys] Resolved latest WA Web version: ${waVersion.join('.')}`);
+    }
+  } catch (err) {
+    console.warn('[Baileys] Dynamic WA version fetch failed, using bundled default:', err.message);
+  }
+
   const sock = makeWASocket({
+    ...(waVersion ? { version: waVersion } : {}),
     auth: state,
     logger: {
       level: 'silent',
