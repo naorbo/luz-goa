@@ -74,6 +74,14 @@ export interface YouthCenterEventRegistration {
   attendedAt?: string;
   isWalkIn?: boolean;
   checkedInBy?: string;
+  // Extended fields for Table Tennis Tournament registration:
+  dateOfBirth?: string;
+  ageGroup?: string;
+  playingLevel?: string;
+  borrowRacket?: boolean;
+  playerPhone?: string;
+  playerEmail?: string;
+  entryFeeInr?: number;
 }
 
 interface YouthCenterViewProps {
@@ -114,23 +122,29 @@ const DAY_NAMES_HE = ['יום ראשון', 'יום שני', 'יום שלישי',
 const DAY_SHORT_HE = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 const DAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES_HE = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const MONTH_NAMES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const formatDateShort = (dateStr?: string, isHe = true) => {
   if (!dateStr) return '';
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
+  const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
   const day = Number(parts[2]);
-  return isHe ? `${day} בנובמבר` : `Nov ${day}`;
+  return isHe ? `${day} ב${MONTH_NAMES_HE[monthIdx]}` : `${MONTH_NAMES_EN[monthIdx]} ${day}`;
 };
 
 export const formatDateFull = (dateStr?: string, isHe = true) => {
   if (!dateStr) return '';
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
-  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+  const d = new Date(Number(parts[0]), monthIdx, Number(parts[2]));
   const dayName = isHe ? DAY_NAMES_HE[d.getDay()] : DAY_NAMES_EN[d.getDay()];
   const day = Number(parts[2]);
-  return isHe ? `${dayName}, ${day} בנובמבר` : `${dayName}, Nov ${day}`;
+  return isHe
+    ? `${dayName}, ${day} ב${MONTH_NAMES_HE[monthIdx]}`
+    : `${dayName}, ${MONTH_NAMES_EN[monthIdx]} ${day}`;
 };
 
 export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
@@ -371,6 +385,15 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
   const [parentName, setParentName] = useState('');
   const [parentPhone, setParentPhone] = useState('');
   const [notes, setNotes] = useState('');
+  // Table Tennis Tournament extended registration fields
+  const [ttDateOfBirth, setTtDateOfBirth] = useState('');
+  const [ttAgeGroup, setTtAgeGroup] = useState<'Kids 8–10' | 'Youth 11–16' | 'Adults (over 16)'>('Youth 11–16');
+  const [ttPlayingLevel, setTtPlayingLevel] = useState<
+    'Beginner – I play for fun, sometimes' | 'Intermediate – I play regularly' | 'Advanced – I train or play in a club'
+  >('Beginner – I play for fun, sometimes');
+  const [ttBorrowRacket, setTtBorrowRacket] = useState<boolean>(false);
+  const [ttPlayerPhone, setTtPlayerPhone] = useState('');
+  const [ttPlayerEmail, setTtPlayerEmail] = useState('');
   const [regSubmitted, setRegSubmitted] = useState(false);
   const [syncingSheet, setSyncingSheet] = useState(false);
   const [shareToast, setShareToast] = useState<string | null>(null);
@@ -566,9 +589,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
       }
       const match = youthEvents.find((e) => e.id === initialEventId);
       if (match) {
-        setSelectedEventForReg(match);
-        setIsSubscriber(true);
-        setRegSubmitted(false);
+        handleOpenRegisterModal(match);
         onClearInitialEvent?.();
       }
     }
@@ -693,7 +714,16 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
     return visibleStripDayGroups;
   }, [chronologicalDayGroups, visibleStripDayGroups, selectedDate]);
 
+  const isTableTennisTournamentEvent = (ev?: LuzEntity | null) =>
+    Boolean(
+      ev &&
+        (ev.registrationFormType === 'table_tennis_tournament' ||
+          ev.id === 'yc-2026-12-12-table-tennis-tournament')
+    );
+
   const formatEventSchedule = (ev: LuzEntity) => {
+    if (isHe && ev.customScheduleHe) return ev.customScheduleHe;
+    if (!isHe && ev.customScheduleEn) return ev.customScheduleEn;
     let dayStr = '';
     if (ev.date) {
       dayStr = formatDateFull(ev.date, isHe);
@@ -705,6 +735,7 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
   };
 
   const formatEventScheduleEn = (ev: LuzEntity) => {
+    if (ev.customScheduleEn) return ev.customScheduleEn;
     let dayStr = '';
     if (ev.date) {
       dayStr = formatDateFull(ev.date, false);
@@ -725,7 +756,13 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
 
   const handleOpenRegisterModal = (ev: LuzEntity) => {
     setSelectedEventForReg(ev);
-    setIsSubscriber(true);
+    setIsSubscriber(isTableTennisTournamentEvent(ev) ? false : true);
+    setTtDateOfBirth('');
+    setTtAgeGroup('Youth 11–16');
+    setTtPlayingLevel('Beginner – I play for fun, sometimes');
+    setTtBorrowRacket(false);
+    setTtPlayerPhone('');
+    setTtPlayerEmail('');
     setRegSubmitted(false);
   };
 
@@ -881,10 +918,48 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
     e.preventDefault();
     if (!acceptedTerms || !selectedEventForReg) return;
 
-    const scheduleLabel = formatEventSchedule(selectedEventForReg);
+    const isTournament = isTableTennisTournamentEvent(selectedEventForReg);
     const scheduleLabelEn = formatEventScheduleEn(selectedEventForReg);
-    const notesValue = notes.trim() || 'None';
-    const subscriberTextEn = isSubscriber ? 'Yes (Subscriber)' : 'No (Single Entry)';
+    const entryFeeInr = isTournament ? (isSubscriber ? 0 : 200) : 0;
+
+    const tournamentSummaryParts = isTournament
+      ? [
+          `DOB: ${ttDateOfBirth || 'N/A'}`,
+          `Age Group: ${ttAgeGroup}`,
+          `Level: ${ttPlayingLevel}`,
+          `Borrow Racket: ${ttBorrowRacket ? 'Yes' : 'No'}`,
+          `Player Phone: ${ttPlayerPhone.trim() || 'N/A'}`,
+          `Email: ${ttPlayerEmail.trim() || 'N/A'}`,
+          parentName.trim() ? `Parent Name: ${parentName.trim()}` : null,
+          parentPhone.trim() ? `Parent Phone: ${parentPhone.trim()}` : null,
+          `Youth Club Member: ${isSubscriber ? 'Yes (Free Entry)' : 'No (₹200 Entry Fee)'}`,
+          `Payment Status: ${isSubscriber ? 'Free (Member)' : 'Pending ₹200 verification'}`,
+        ].filter(Boolean)
+      : [];
+
+    const notesValue = isTournament
+      ? tournamentSummaryParts.join(' | ')
+      : notes.trim() || 'None';
+
+    const subscriberTextEn = isTournament
+      ? isSubscriber
+        ? 'Yes – Youth Club Member (Free Entry)'
+        : 'No – ₹200 Entry Fee'
+      : isSubscriber
+      ? 'Yes (Subscriber)'
+      : 'No (Single Entry)';
+
+    const effectiveContactPhone = isTournament
+      ? ttPlayerPhone.trim() || parentPhone.trim()
+      : parentPhone.trim();
+    const effectiveParentName = isTournament
+      ? parentName.trim() || (ttAgeGroup === 'Adults (over 16)' ? 'Adult Player (18+)' : 'Not specified')
+      : parentName.trim();
+    const effectiveParentPhone = isTournament
+      ? parentPhone.trim() && ttPlayerPhone.trim() && parentPhone.trim() !== ttPlayerPhone.trim()
+        ? `Player: ${ttPlayerPhone.trim()} | Parent: ${parentPhone.trim()}`
+        : ttPlayerPhone.trim() || parentPhone.trim()
+      : parentPhone.trim();
 
     const newReg: YouthCenterEventRegistration = {
       id: `yc-reg-${Date.now()}`,
@@ -894,28 +969,41 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
       eventSchedule: scheduleLabelEn,
       participantName: participantName.trim(),
       isSubscriber,
-      parentName: parentName.trim(),
-      parentPhone: parentPhone.trim(),
+      parentName: effectiveParentName,
+      parentPhone: effectiveParentPhone,
       notes: notesValue,
       createdAt: new Date().toISOString(),
+      ...(isTournament
+        ? {
+            dateOfBirth: ttDateOfBirth,
+            ageGroup: ttAgeGroup,
+            playingLevel: ttPlayingLevel,
+            borrowRacket: ttBorrowRacket,
+            playerPhone: ttPlayerPhone.trim(),
+            playerEmail: ttPlayerEmail.trim() || undefined,
+            entryFeeInr,
+          }
+        : {}),
     };
 
     setRegistrations((prev) => [newReg, ...prev]);
 
     if (onConfirmBooking) {
       onConfirmBooking({
-        referralCode: `YC-${Date.now().toString().slice(-4)}`,
+        referralCode: `${isTournament ? 'TT' : 'YC'}-${Date.now().toString().slice(-4)}`,
         entityId: selectedEventForReg.id,
         entityTitleHe: selectedEventForReg.titleHe,
         entityTitleEn: selectedEventForReg.titleEn,
-        entityType: 'workshop',
-        customerName: `${newReg.participantName} (${subscriberTextEn}, Parent: ${newReg.parentName})`,
-        customerPhone: newReg.parentPhone,
+        entityType: selectedEventForReg.type || 'workshop',
+        customerName: isTournament
+          ? `${newReg.participantName} (${ttAgeGroup}, ${ttPlayingLevel.split(' – ')[0]}, ${subscriberTextEn})`
+          : `${newReg.participantName} (${subscriberTextEn}, Parent: ${newReg.parentName})`,
+        customerPhone: effectiveContactPhone,
         participantsCount: 1,
         selectedDate: selectedEventForReg.date || scheduleLabelEn,
-        selectedSlot: selectedEventForReg.startTime || '16:30',
-        totalPrice: 0,
-        currency: 'FREE',
+        selectedSlot: selectedEventForReg.startTime || '10:00',
+        totalPrice: entryFeeInr,
+        currency: entryFeeInr > 0 ? 'INR' : 'FREE',
         reminderChannel: 'whatsapp',
       });
     }
@@ -929,11 +1017,15 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
           event: 'luz.youth_center_event_rsvp',
           dedicatedSheetName: 'LUZ Goa — Youth Center Registrations',
           sheetTabName: 'Youth_Center_Events',
-          referralCode: `YC-${Date.now().toString().slice(-4)}`,
+          referralCode: `${isTournament ? 'TT' : 'YC'}-${Date.now().toString().slice(-4)}`,
           environment: 'prod',
-          actionType: 'youth_center_event_rsvp',
-          actionLabelEn: 'Youth Center Event Registration',
-          actionLabelHe: 'הרשמה לאירוע במרכז הנוער גואה',
+          actionType: isTournament ? 'table_tennis_tournament_registration' : 'youth_center_event_rsvp',
+          actionLabelEn: isTournament
+            ? 'Community Table Tennis Tournament Registration'
+            : 'Youth Center Event Registration',
+          actionLabelHe: isTournament
+            ? 'הרשמה לטורניר טניס שולחן קהילתי'
+            : 'הרשמה לאירוע במרכז הנוער גואה',
           youthCenterEvent: {
             eventId: selectedEventForReg.id,
             titleEn: selectedEventForReg.titleEn,
@@ -942,10 +1034,25 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
             location: selectedEventForReg.locationDetailsEn || 'Colomb Youth Center',
             participantName: newReg.participantName,
             isSubscriber: subscriberTextEn,
+            isSubscriberBool: isSubscriber,
             parentName: newReg.parentName,
-            parentPhone: newReg.parentPhone,
+            parentPhone: effectiveParentPhone,
             notes: notesValue,
             registeredAt: newReg.createdAt,
+            ...(isTournament
+              ? {
+                  dateOfBirth: ttDateOfBirth,
+                  ageGroup: ttAgeGroup,
+                  playingLevel: ttPlayingLevel,
+                  borrowRacket: ttBorrowRacket ? 'Yes' : 'No',
+                  playerPhone: ttPlayerPhone.trim(),
+                  playerEmail: ttPlayerEmail.trim() || 'N/A',
+                  guardianName: parentName.trim() || 'N/A',
+                  guardianPhone: parentPhone.trim() || 'N/A',
+                  entryFeeInr,
+                  paymentStatus: isSubscriber ? 'Free (Youth Club Member)' : 'Pending ₹200 verification',
+                }
+              : {}),
           },
           provider: {
             id: selectedEventForReg.id,
@@ -953,15 +1060,17 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
             nameHe: `מרכז הנוער — ${selectedEventForReg.titleHe}`,
             ownerOrHost: selectedEventForReg.hostNameEn || selectedEventForReg.hostName || 'Youth Center Team',
             phone: selectedEventForReg.hostPhone || '',
-            categoryOrType: 'Youth Center Event',
+            categoryOrType: isTournament ? 'Community Tournament' : 'Youth Center Event',
             area: selectedEventForReg.area || 'Colomb',
             contactLang: 'en',
           },
           customer: {
-            name: `${newReg.participantName} (${subscriberTextEn}, Parent: ${newReg.parentName})`,
-            phone: newReg.parentPhone,
+            name: isTournament
+              ? `${newReg.participantName} (${ttAgeGroup}, ${subscriberTextEn})`
+              : `${newReg.participantName} (${subscriberTextEn}, Parent: ${newReg.parentName})`,
+            phone: effectiveContactPhone,
           },
-          serviceOrDateSummary: `${selectedEventForReg.titleEn} | ${scheduleLabelEn} | Subscriber: ${isSubscriber ? 'Yes' : 'No'} | Notes: ${notesValue}`,
+          serviceOrDateSummary: `${selectedEventForReg.titleEn} | ${scheduleLabelEn} | ${subscriberTextEn} | ${notesValue}`,
         };
 
         await fetch(targetUrl, {
@@ -1314,7 +1423,14 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
       'Event Name',
       'Date & Schedule',
       'Participant Name',
-      'Monthly Subscriber?',
+      'Date of Birth',
+      'Age Group',
+      'Playing Level',
+      'Borrow Racket?',
+      'Player Phone / WhatsApp',
+      'Email',
+      'Youth Club Member / Subscriber?',
+      'Entry Fee (INR)',
       'Parent Name',
       'Parent WhatsApp Phone',
       'Attended? (Gate)',
@@ -1349,7 +1465,14 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
         r.eventTitleEn || r.eventTitleHe,
         r.eventSchedule,
         r.participantName,
-        r.isSubscriber ? 'Yes (Subscriber)' : 'No (Single Entry)',
+        r.dateOfBirth || 'N/A',
+        r.ageGroup || 'N/A',
+        r.playingLevel || 'N/A',
+        typeof r.borrowRacket === 'boolean' ? (r.borrowRacket ? 'Yes' : 'No') : 'N/A',
+        r.playerPhone || r.parentPhone || 'N/A',
+        r.playerEmail || 'N/A',
+        r.isSubscriber ? 'Yes (Member / Free)' : 'No',
+        typeof r.entryFeeInr === 'number' ? `₹${r.entryFeeInr}` : 'N/A',
         r.parentName,
         r.parentPhone,
         r.attended ? 'Yes (Attended)' : 'No (Expected)',
@@ -2871,10 +2994,14 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
       {selectedEventForReg && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
-          onClick={() => setSelectedEventForReg(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setSelectedEventForReg(null);
+            }
+          }}
         >
           <div
-            className="hallmark-plate max-w-xl w-full p-5 sm:p-7 space-y-5 my-auto max-h-[92vh] overflow-y-auto"
+            className="hallmark-plate max-w-xl w-full p-5 sm:p-7 space-y-5 my-auto max-h-[92vh] overflow-y-auto relative"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -3018,17 +3145,31 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
                 </div>
                 <div className="space-y-2">
                   <h4 className="font-display text-2xl font-bold text-ink">
-                    {isHe ? 'ההרשמה לאירוע נקלטה בהצלחה!' : 'Registered Successfully!'}
+                    {isTableTennisTournamentEvent(selectedEventForReg)
+                      ? isHe
+                        ? 'תודה על ההרשמה! 🏓'
+                        : 'Thanks for registering! 🏓'
+                      : isHe
+                      ? 'ההרשמה לאירוע נקלטה בהצלחה!'
+                      : 'Registered Successfully!'}
                   </h4>
-                  <div className="p-3.5 rounded-2xl bg-paper-2 border border-rule text-sm text-ink-2 max-w-sm mx-auto">
+                  <div className="p-3.5 rounded-2xl bg-paper-2 border border-rule text-sm text-ink-2 max-w-md mx-auto space-y-1">
                     <p className="font-semibold text-ink">
                       {participantName}
                     </p>
-                    <p className="text-xs text-muted mt-0.5">
-                      {isHe
-                        ? 'נוספ/ה לספירת הנרשמים במפגש, והפרטים סונכרנו לגיליון מרכז הנוער.'
-                        : 'Added to session count and synced to Youth Center Google Sheet.'}
-                    </p>
+                    {isTableTennisTournamentEvent(selectedEventForReg) ? (
+                      <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
+                        {isHe
+                          ? 'המקום שלך מאושר סופית לאחר אימות התשלום. (חברי מועדון הנוער: כניסה חינם).'
+                          : 'Your place is confirmed once payment is verified.'}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted mt-0.5">
+                        {isHe
+                          ? 'נוספ/ה לספירת הנרשמים במפגש, והפרטים סונכרנו לגיליון מרכז הנוער.'
+                          : 'Added to session count and synced to Youth Center Google Sheet.'}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -3054,6 +3195,341 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
                   </button>
                 </div>
               </div>
+            ) : isTableTennisTournamentEvent(selectedEventForReg) ? (
+              <form onSubmit={handleSubmitEventRegistration} className="space-y-5 text-start">
+                {/* Tournament Key Info Banner */}
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm text-ink space-y-1">
+                  <div className="font-bold text-ink">
+                    {isHe
+                      ? '🏓 טורניר טניס שולחן קהילתי · שבת 12 וראשון 13 בדצמבר (10:00–13:00)'
+                      : '🏓 Community Table Tennis Tournament · Sat 12 & Sun 13 Dec (10:00–13:00)'}
+                  </div>
+                  <p className="text-xs text-ink-2">
+                    {isHe
+                      ? 'דמי השתתפות: ₹200 לשחקן/ית · חינם לחברי מועדון הנוער. ההרשמה מאושרת לאחר תשלום בלבד. מספר המקומות מוגבל · ההרשמה נסגרת ב-10.12.'
+                      : 'Entry fee: ₹200 per player. Free for Youth Club members. Registration is confirmed only after payment. Places are limited · Registration closes on 10.12.'}
+                  </p>
+                </div>
+
+                {/* Section 1 – Player details */}
+                <div className="p-4 rounded-2xl bg-paper-2/70 border border-rule space-y-3.5">
+                  <div className="text-xs font-bold text-accent uppercase tracking-wider border-b border-rule pb-2">
+                    {isHe ? 'חלק 1 – פרטי השחקן/ית' : 'Section 1 – Player details'}
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">
+                        {isHe ? 'שם מלא *' : 'Full name *'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={participantName}
+                        onChange={(e) => setParticipantName(e.target.value)}
+                        placeholder={isHe ? 'שם מלא של השחקן/ית' : 'Player full name'}
+                        className="w-full rounded-xl border border-rule-strong bg-paper px-3.5 py-2.5 text-sm text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">
+                        {isHe ? 'תאריך לידה *' : 'Date of birth *'}
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={ttDateOfBirth}
+                        onChange={(e) => setTtDateOfBirth(e.target.value)}
+                        className="w-full rounded-xl border border-rule-strong bg-paper px-3.5 py-2.5 text-sm text-ink"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Age group * */}
+                  <div className="space-y-1.5" role="radiogroup" aria-label={isHe ? 'קבוצת גיל' : 'Age group'}>
+                    <div className="block text-xs font-semibold text-ink">
+                      {isHe ? 'קבוצת גיל *' : 'Age group *'}
+                    </div>
+                    <div className="grid sm:grid-cols-3 gap-2">
+                      {(
+                        [
+                          { value: 'Kids 8–10', labelEn: 'Kids 8–10', labelHe: 'ילדים 8–10' },
+                          { value: 'Youth 11–16', labelEn: 'Youth 11–16', labelHe: 'נוער 11–16' },
+                          { value: 'Adults (over 16)', labelEn: 'Adults (over 16)', labelHe: 'מבוגרים (מעל 16)' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = ttAgeGroup === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => setTtAgeGroup(opt.value)}
+                            className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border cursor-pointer text-xs font-semibold transition-all text-start ${
+                              active
+                                ? 'bg-ink text-paper border-ink shadow-sm'
+                                : 'bg-paper text-ink border-rule hover:bg-paper-2'
+                            }`}
+                          >
+                            <span
+                              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                active ? 'border-accent bg-accent' : 'border-muted'
+                              }`}
+                            >
+                              {active && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                            </span>
+                            <span>{isHe ? opt.labelHe : opt.labelEn}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Playing level * */}
+                  <div className="space-y-1.5" role="radiogroup" aria-label={isHe ? 'רמת משחק' : 'Playing level'}>
+                    <div className="block text-xs font-semibold text-ink">
+                      {isHe ? 'רמת משחק *' : 'Playing level *'}
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      {(
+                        [
+                          {
+                            value: 'Beginner – I play for fun, sometimes',
+                            labelEn: 'Beginner – I play for fun, sometimes',
+                            labelHe: 'מתחיל/ה – משחק/ת לכיף, מדי פעם',
+                          },
+                          {
+                            value: 'Intermediate – I play regularly',
+                            labelEn: 'Intermediate – I play regularly',
+                            labelHe: 'בינוני – משחק/ת באופן קבוע',
+                          },
+                          {
+                            value: 'Advanced – I train or play in a club',
+                            labelEn: 'Advanced – I train or play in a club',
+                            labelHe: 'מתקדם/ת – מתאמן/ת או משחק/ת במועדון',
+                          },
+                        ] as const
+                      ).map((opt) => {
+                        const active = ttPlayingLevel === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => setTtPlayingLevel(opt.value)}
+                            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border cursor-pointer text-xs font-semibold transition-all text-start ${
+                              active
+                                ? 'bg-ink text-paper border-ink shadow-sm'
+                                : 'bg-paper text-ink border-rule hover:bg-paper-2'
+                            }`}
+                          >
+                            <span
+                              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                active ? 'border-accent bg-accent' : 'border-muted'
+                              }`}
+                            >
+                              {active && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                            </span>
+                            <span>{isHe ? opt.labelHe : opt.labelEn}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Do you need to borrow a racket? */}
+                  <div className="space-y-1.5" role="radiogroup" aria-label={isHe ? 'השאלת מחבט' : 'Borrow a racket'}>
+                    <div className="block text-xs font-semibold text-ink">
+                      {isHe ? 'האם צריך להשאיל מחבט?' : 'Do you need to borrow a racket?'}
+                    </div>
+                    <div className="flex gap-2.5">
+                      {(
+                        [
+                          { value: true, labelEn: 'Yes', labelHe: 'כן' },
+                          { value: false, labelEn: 'No', labelHe: 'לא' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = ttBorrowRacket === opt.value;
+                        return (
+                          <button
+                            key={String(opt.value)}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => setTtBorrowRacket(opt.value)}
+                            className={`flex-1 flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border cursor-pointer text-xs font-semibold transition-all ${
+                              active
+                                ? 'bg-ink text-paper border-ink shadow-sm'
+                                : 'bg-paper text-ink border-rule hover:bg-paper-2'
+                            }`}
+                          >
+                            <span
+                              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                active ? 'border-accent bg-accent' : 'border-muted'
+                              }`}
+                            >
+                              {active && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                            </span>
+                            <span>{isHe ? opt.labelHe : opt.labelEn}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 2 – Contact */}
+                <div className="p-4 rounded-2xl bg-paper-2/70 border border-rule space-y-3">
+                  <div className="text-xs font-bold text-accent uppercase tracking-wider border-b border-rule pb-2">
+                    {isHe ? 'חלק 2 – פרטי קשר' : 'Section 2 – Contact'}
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">
+                        {isHe ? 'טלפון / וואטסאפ *' : 'Phone / WhatsApp *'}
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={ttPlayerPhone}
+                        onChange={(e) => setTtPlayerPhone(e.target.value)}
+                        placeholder="+91 / +972..."
+                        dir="ltr"
+                        className="w-full rounded-xl border border-rule-strong bg-paper px-3.5 py-2.5 text-sm text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">
+                        {isHe ? 'אימייל (אופציונלי)' : 'Email'}
+                      </label>
+                      <input
+                        type="email"
+                        value={ttPlayerEmail}
+                        onChange={(e) => setTtPlayerEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        dir="ltr"
+                        className="w-full rounded-xl border border-rule-strong bg-paper px-3.5 py-2.5 text-sm text-ink"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 3 – Parent (for players under 18) */}
+                <div className="p-4 rounded-2xl bg-paper-2/70 border border-rule space-y-3">
+                  <div className="text-xs font-bold text-accent uppercase tracking-wider border-b border-rule pb-2">
+                    {isHe ? 'חלק 3 – פרטי הורה (לשחקנים מתחת לגיל 18)' : 'Section 3 – Parent (for players under 18)'}
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">
+                        {isHe ? 'שם מלא של ההורה' : 'Parent full name'}
+                      </label>
+                      <input
+                        type="text"
+                        value={parentName}
+                        onChange={(e) => setParentName(e.target.value)}
+                        placeholder={isHe ? 'שם ההורה' : 'Parent full name'}
+                        className="w-full rounded-xl border border-rule-strong bg-paper px-3.5 py-2.5 text-sm text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1">
+                        {isHe ? 'טלפון הורה' : 'Parent phone'}
+                      </label>
+                      <input
+                        type="tel"
+                        value={parentPhone}
+                        onChange={(e) => setParentPhone(e.target.value)}
+                        placeholder="+91 / +972..."
+                        dir="ltr"
+                        className="w-full rounded-xl border border-rule-strong bg-paper px-3.5 py-2.5 text-sm text-ink"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 4 – Payment */}
+                <div className="p-4 rounded-2xl bg-paper-2/70 border border-rule space-y-2.5" role="radiogroup" aria-label={isHe ? 'תשלום' : 'Payment'}>
+                  <div className="text-xs font-bold text-accent uppercase tracking-wider border-b border-rule pb-2">
+                    {isHe ? 'חלק 4 – תשלום' : 'Section 4 – Payment'}
+                  </div>
+                  <div className="block text-xs font-semibold text-ink">
+                    {isHe ? 'האם את/ה חבר/ת מועדון הנוער (Youth Club member)? *' : 'Are you a Youth Club member? *'}
+                  </div>
+                  <div className="flex flex-col gap-2 pt-1">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={isSubscriber === true}
+                      onClick={() => setIsSubscriber(true)}
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border cursor-pointer text-xs font-semibold transition-all text-start ${
+                        isSubscriber
+                          ? 'bg-ink text-paper border-ink shadow-sm'
+                          : 'bg-paper text-ink border-rule hover:bg-paper-2'
+                      }`}
+                    >
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                          isSubscriber ? 'border-accent bg-accent' : 'border-muted'
+                        }`}
+                      >
+                        {isSubscriber && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                      </span>
+                      <span>{isHe ? 'כן – כניסה חינם' : 'Yes – free entry'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={isSubscriber === false}
+                      onClick={() => setIsSubscriber(false)}
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border cursor-pointer text-xs font-semibold transition-all text-start ${
+                        !isSubscriber
+                          ? 'bg-ink text-paper border-ink shadow-sm'
+                          : 'bg-paper text-ink border-rule hover:bg-paper-2'
+                      }`}
+                    >
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                          !isSubscriber ? 'border-accent bg-accent' : 'border-muted'
+                        }`}
+                      >
+                        {!isSubscriber && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                      </span>
+                      <span>
+                        {isHe
+                          ? 'לא – דמי השתתפות ₹200 (מועד איסוף התשלום יפורסם בקרוב)'
+                          : 'No – ₹200 entry fee (payment collection date will be announced soon)'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <TermsConsentCheckbox
+                  checked={acceptedTerms}
+                  onChange={setAcceptedTerms}
+                  lang={lang}
+                />
+
+                <button
+                  type="submit"
+                  disabled={!acceptedTerms || syncingSheet}
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-accent hover:bg-accent/90 text-white font-semibold text-sm shadow-md hover:shadow-lg active:scale-[0.97] disabled:opacity-40 transition-all min-h-[48px]"
+                >
+                  <UserCheck className="w-4 h-4 shrink-0" />
+                  <span>
+                    {syncingSheet
+                      ? isHe
+                        ? 'שומר את ההרשמה...'
+                        : 'Saving registration...'
+                      : isHe
+                      ? 'אישור הרשמה לטורניר 🏓'
+                      : 'Confirm Tournament Registration 🏓'}
+                  </span>
+                </button>
+              </form>
             ) : (
               <form onSubmit={handleSubmitEventRegistration} className="space-y-4">
                 <div>

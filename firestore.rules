@@ -22,7 +22,9 @@ service cloud.firestore {
     function isYouthCenterAdmin() {
       return isSignedIn() && (
         isSuperAdmin() ||
-        ((request.auth.token.email == 'noy.lampelz@gmail.com' || request.auth.token.email == 'oshrimiller@gmail.com')
+        ((request.auth.token.email == 'noy.lampelz@gmail.com'
+          || request.auth.token.email == 'oshrimiller@gmail.com'
+          || request.auth.token.email == 'goelhila@gmail.com')
          && request.auth.token.email_verified == true)
       );
     }

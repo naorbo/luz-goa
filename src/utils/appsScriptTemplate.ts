@@ -476,12 +476,24 @@ function processYouthCenterRegistration_(data, spreadsheet, sheet) {
   const customer = data.customer || {};
 
   const isSubscriberBool =
+    yc.isSubscriberBool === true ||
     yc.isSubscriber === true ||
     yc.isSubscriber === 'true' ||
-    String(yc.isSubscriber).toLowerCase().indexOf('yes') !== -1 ||
+    String(yc.isSubscriber).toLowerCase().indexOf('yes') === 0 ||
     String(yc.isSubscriber).indexOf('מנוי') !== -1;
 
-  const subscriberText = isSubscriberBool ? 'Yes (Monthly Subscriber)' : 'No (Single Entry)';
+  const isTournament =
+    data.actionType === 'table_tennis_tournament_registration' ||
+    yc.eventId === 'yc-2026-12-12-table-tennis-tournament' ||
+    Boolean(yc.ageGroup);
+
+  const subscriberText = isTournament
+    ? isSubscriberBool
+      ? 'Yes – Youth Club Member (Free Entry)'
+      : 'No – ₹200 Entry Fee'
+    : isSubscriberBool
+    ? 'Yes (Monthly Subscriber)'
+    : 'No (Single Entry)';
 
   sheet.appendRow([
     goaTime,
@@ -496,16 +508,87 @@ function processYouthCenterRegistration_(data, spreadsheet, sheet) {
     String(data.environment || 'prod').toUpperCase(),
   ]);
 
+  // Dedicated Table Tennis Tournament tab with explicit column for EVERY form field
+  if (isTournament) {
+    const ttTabName = 'Table_Tennis_Tournament';
+    let ttSheet = spreadsheet.getSheetByName(ttTabName);
+    if (!ttSheet) {
+      ttSheet = spreadsheet.insertSheet(ttTabName);
+      const ttHeaders = [
+        'Timestamp (Goa IST)',
+        'Registration ID',
+        'Full Name',
+        'Date of Birth',
+        'Age Group',
+        'Playing Level',
+        'Borrow Racket?',
+        'Player Phone / WhatsApp',
+        'Email',
+        'Parent Full Name (Under 18)',
+        'Parent Phone (Under 18)',
+        'Youth Club Member?',
+        'Entry Fee (INR)',
+        'Payment Status',
+        'Schedule',
+        'Environment',
+      ];
+      ttSheet.appendRow(ttHeaders);
+      ttSheet.setFrozenRows(1);
+      const headerRange = ttSheet.getRange(1, 1, 1, ttHeaders.length);
+      headerRange.setBackground('#163024');
+      headerRange.setFontColor('#FAF6EE');
+      headerRange.setFontWeight('bold');
+    }
+
+    const feeInr = typeof yc.entryFeeInr === 'number' ? yc.entryFeeInr : (isSubscriberBool ? 0 : 200);
+    ttSheet.appendRow([
+      goaTime,
+      '#' + (data.referralCode || 'TT'),
+      yc.participantName || customer.name || '—',
+      yc.dateOfBirth || '—',
+      yc.ageGroup || '—',
+      yc.playingLevel || '—',
+      yc.borrowRacket || 'No',
+      yc.playerPhone || customer.phone || '—',
+      yc.playerEmail || 'N/A',
+      yc.guardianName || yc.parentName || 'N/A',
+      yc.guardianPhone || 'N/A',
+      isSubscriberBool ? 'Yes – Free Entry' : 'No – ₹200 Entry Fee',
+      feeInr,
+      yc.paymentStatus || (isSubscriberBool ? 'Free (Youth Club Member)' : 'Pending ₹200 verification'),
+      yc.schedule || 'Saturday 12 & Sunday 13 December · 10:00–13:00',
+      String(data.environment || 'prod').toUpperCase(),
+    ]);
+  }
+
   if (CONFIG.SEND_EMAIL_ALERTS && CONFIG.ADMIN_EMAIL) {
     const subject =
-      'LUZ Youth Center Registration: ' +
+      'WADO Youth Center Registration: ' +
       (yc.titleEn || yc.titleHe || 'Event') +
       ' — ' +
       (yc.participantName || 'Participant') +
       ' [#' +
       (data.referralCode || 'YC') +
       ']';
-    const parentDigits = String(yc.parentPhone || customer.phone || '').replace(/[^0-9]/g, '');
+    const contactDigits = String(yc.playerPhone || yc.parentPhone || customer.phone || '').replace(/[^0-9]/g, '');
+
+    const tournamentExtraRows = isTournament
+      ? [
+          '<div><strong>Date of Birth:</strong> ' + (yc.dateOfBirth || '—') + '</div>',
+          '<div><strong>Age Group:</strong> ' + (yc.ageGroup || '—') + '</div>',
+          '<div><strong>Playing Level:</strong> ' + (yc.playingLevel || '—') + '</div>',
+          '<div><strong>Borrow Racket?:</strong> ' + (yc.borrowRacket || 'No') + '</div>',
+          '<div><strong>Player Phone / WhatsApp:</strong> <span dir="ltr">' + (yc.playerPhone || '—') + '</span></div>',
+          '<div><strong>Email:</strong> ' + (yc.playerEmail || 'N/A') + '</div>',
+          '<div><strong>Parent Full Name (Under 18):</strong> ' + (yc.guardianName || yc.parentName || 'N/A') + '</div>',
+          '<div><strong>Parent Phone (Under 18):</strong> <span dir="ltr">' + (yc.guardianPhone || 'N/A') + '</span></div>',
+          '<div><strong>Payment Status:</strong> ' + (yc.paymentStatus || subscriberText) + '</div>',
+        ]
+      : [
+          '<div><strong>Parent Name:</strong> ' + (yc.parentName || '—') + '</div>',
+          '<div><strong>Parent Phone:</strong> <span dir="ltr">' + (yc.parentPhone || customer.phone || '—') + '</span></div>',
+          '<div><strong>Notes / Special Requests:</strong> ' + (yc.notes || 'None') + '</div>',
+        ];
 
     const htmlBody = [
       '<div dir="ltr" style="font-family:Arial,sans-serif;max-width:600px;background:#FAF6EE;padding:20px;border-radius:14px;border:1px solid #E5DCCB;color:#163024;">',
@@ -517,16 +600,14 @@ function processYouthCenterRegistration_(data, spreadsheet, sheet) {
       '<div><strong>Event Name:</strong> ' + (yc.titleEn || yc.titleHe || 'Youth Center Event') + '</div>',
       '<div><strong>Date & Schedule:</strong> ' + (yc.schedule || '—') + '</div>',
       '<div><strong>Participant Name:</strong> ' + (yc.participantName || '—') + '</div>',
-      '<div><strong>Monthly Subscriber:</strong> ' + subscriberText + '</div>',
-      '<div><strong>Parent Name:</strong> ' + (yc.parentName || '—') + '</div>',
-      '<div><strong>Parent Phone:</strong> <span dir="ltr">' + (yc.parentPhone || customer.phone || '—') + '</span></div>',
-      '<div><strong>Notes / Special Requests:</strong> ' + (yc.notes || 'None') + '</div>',
+      '<div><strong>Youth Club Member / Subscriber:</strong> ' + subscriberText + '</div>',
+      ...tournamentExtraRows,
       '<hr style="border:none;border-top:1px solid #EEE5D5;margin:10px 0;" />',
       '<div><strong>Goa Time (IST):</strong> ' + goaTime + ' | ' + String(data.environment || 'prod').toUpperCase() + '</div>',
       '</div>',
       '<div style="margin-top:16px;">',
       '<a href="' + spreadsheet.getUrl() + '" style="display:inline-block;background:#163024;color:#FAF6EE;text-decoration:none;padding:9px 14px;border-radius:8px;font-weight:bold;margin-right:8px;">Open Dedicated Youth Center Sheet</a>',
-      parentDigits ? '<a href="https://wa.me/' + parentDigits + '" style="display:inline-block;background:#2A6F7B;color:#FFFFFF;text-decoration:none;padding:9px 14px;border-radius:8px;font-weight:bold;">WhatsApp Parent</a>' : '',
+      contactDigits ? '<a href="https://wa.me/' + contactDigits + '" style="display:inline-block;background:#2A6F7B;color:#FFFFFF;text-decoration:none;padding:9px 14px;border-radius:8px;font-weight:bold;">WhatsApp Player / Parent</a>' : '',
       '</div></div>',
     ].join('');
 

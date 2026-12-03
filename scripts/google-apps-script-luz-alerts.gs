@@ -183,7 +183,7 @@ function processYouthCenterEventRegistration_(data) {
   const yc = data.youthCenterEvent || {};
   const props = PropertiesService.getScriptProperties();
   let ycSs = null;
-  const savedYcId = props.getProperty('LUZ_YOUTH_CENTER_SPREADSHEET_ID');
+  const savedYcId = props.getProperty('LUZ_YOUTH_CENTER_SPREADSHEET_ID') || '1I3EEIlSbA83KK_t-ElZVb5ILACKs598FhjkR7pOASH4';
   if (savedYcId) {
     try {
       ycSs = SpreadsheetApp.openById(savedYcId);
@@ -196,6 +196,18 @@ function processYouthCenterEventRegistration_(data) {
     props.setProperty('LUZ_YOUTH_CENTER_SPREADSHEET_ID', ycSs.getId());
   }
 
+  const isSubscriberBool =
+    yc.isSubscriberBool === true ||
+    yc.isSubscriber === true ||
+    yc.isSubscriber === 'true' ||
+    String(yc.isSubscriber).toLowerCase().indexOf('yes') === 0 ||
+    String(yc.isSubscriber).indexOf('מנוי') !== -1;
+
+  const isTournament =
+    data.actionType === 'table_tennis_tournament_registration' ||
+    yc.eventId === 'yc-2026-12-12-table-tennis-tournament' ||
+    Boolean(yc.ageGroup);
+
   const headers = [
     'Goa Timestamp',
     'Event Title',
@@ -207,38 +219,90 @@ function processYouthCenterEventRegistration_(data) {
     'Notes',
   ];
 
-  let masterSheet = ycSs.getSheetByName('All_Registrations');
+  let masterSheet = ycSs.getSheetByName('Youth_Center_Events') || ycSs.getSheetByName('All_Registrations');
   if (!masterSheet) {
-    masterSheet = ycSs.insertSheet('All_Registrations');
+    masterSheet = ycSs.insertSheet('Youth_Center_Events');
     masterSheet.appendRow(headers);
     masterSheet.setFrozenRows(1);
   }
 
   const row = [
     goaTime,
-    yc.titleHe || yc.titleEn || '',
+    yc.titleEn || yc.titleHe || '',
     yc.schedule || '',
     yc.participantName || '',
-    yc.isSubscriber ? 'כן (מנוי חודשי)' : 'לא (תשלום חד-פעמי)',
+    isSubscriberBool ? 'Yes (Youth Club Member / Subscriber)' : 'No (₹200 / Single Entry)',
     yc.parentName || '',
     yc.parentPhone || '',
     yc.notes || '',
   ];
   masterSheet.appendRow(row);
 
-  // Also log to a per-event tab inside the dedicated Youth Center Spreadsheet
-  const safeTabName = String(yc.titleHe || yc.eventId || 'Event')
-    .replace(/[:\\/?*\[\]]/g, ' ')
-    .trim()
-    .slice(0, 28);
-  if (safeTabName) {
-    let eventTab = ycSs.getSheetByName(safeTabName);
-    if (!eventTab) {
-      eventTab = ycSs.insertSheet(safeTabName);
-      eventTab.appendRow(headers);
-      eventTab.setFrozenRows(1);
+  if (isTournament) {
+    const ttTabName = 'Table_Tennis_Tournament';
+    let ttSheet = ycSs.getSheetByName(ttTabName);
+    if (!ttSheet) {
+      ttSheet = ycSs.insertSheet(ttTabName);
+      const ttHeaders = [
+        'Timestamp (Goa IST)',
+        'Registration ID',
+        'Full Name',
+        'Date of Birth',
+        'Age Group',
+        'Playing Level',
+        'Borrow Racket?',
+        'Player Phone / WhatsApp',
+        'Email',
+        'Parent Full Name (Under 18)',
+        'Parent Phone (Under 18)',
+        'Youth Club Member?',
+        'Entry Fee (INR)',
+        'Payment Status',
+        'Schedule',
+        'Environment',
+      ];
+      ttSheet.appendRow(ttHeaders);
+      ttSheet.setFrozenRows(1);
+      const headerRange = ttSheet.getRange(1, 1, 1, ttHeaders.length);
+      headerRange.setBackground('#163024');
+      headerRange.setFontColor('#FAF6EE');
+      headerRange.setFontWeight('bold');
     }
-    eventTab.appendRow(row);
+
+    const feeInr = typeof yc.entryFeeInr === 'number' ? yc.entryFeeInr : (isSubscriberBool ? 0 : 200);
+    ttSheet.appendRow([
+      goaTime,
+      '#' + (data.referralCode || 'TT'),
+      yc.participantName || '',
+      yc.dateOfBirth || '',
+      yc.ageGroup || '',
+      yc.playingLevel || '',
+      yc.borrowRacket || 'No',
+      yc.playerPhone || '',
+      yc.playerEmail || 'N/A',
+      yc.guardianName || yc.parentName || 'N/A',
+      yc.guardianPhone || 'N/A',
+      isSubscriberBool ? 'Yes – Free Entry' : 'No – ₹200 Entry Fee',
+      feeInr,
+      yc.paymentStatus || (isSubscriberBool ? 'Free (Youth Club Member)' : 'Pending ₹200 verification'),
+      yc.schedule || 'Saturday 12 & Sunday 13 December · 10:00–13:00',
+      String(data.environment || 'prod').toUpperCase(),
+    ]);
+  } else {
+    // Also log to a per-event tab inside the dedicated Youth Center Spreadsheet
+    const safeTabName = String(yc.titleHe || yc.eventId || 'Event')
+      .replace(/[:\\/?*\[\]]/g, ' ')
+      .trim()
+      .slice(0, 28);
+    if (safeTabName) {
+      let eventTab = ycSs.getSheetByName(safeTabName);
+      if (!eventTab) {
+        eventTab = ycSs.insertSheet(safeTabName);
+        eventTab.appendRow(headers);
+        eventTab.setFrozenRows(1);
+      }
+      eventTab.appendRow(row);
+    }
   }
 
   return { sheetUrl: ycSs.getUrl() };

@@ -25,6 +25,7 @@ export const AUTHORIZED_SUPER_ADMIN_EMAILS: readonly string[] = [
 export const AUTHORIZED_YOUTH_CENTER_ADMIN_EMAILS: readonly string[] = [
   'noy.lampelz@gmail.com',
   'oshrimiller@gmail.com',
+  'goelhila@gmail.com',
 ];
 
 export const AUTHORIZED_ADMIN_EMAILS: readonly string[] = [

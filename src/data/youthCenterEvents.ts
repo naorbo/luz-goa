@@ -549,4 +549,55 @@ Come learn, create, and build something real together!`,
     startTime: '17:00',
     endTime: '18:45',
   },
+  // 17. Saturday 12/12 & Sunday 13/12/2026 - Community Table Tennis Tournament
+  {
+    id: 'yc-2026-12-12-table-tennis-tournament',
+    type: 'event',
+    titleHe: 'טורניר טניס שולחן קהילתי 🏓',
+    titleEn: 'Community Table Tennis Tournament 🏓',
+    descriptionHe: `הצטרפו לטורניר טניס השולחן הקהילתי שלנו! ילדים, נוער ומבוגרים: כולם משחקים, כולם נחשבים.
+
+📅 מועדי הטורניר: שבת 12 בדצמבר וראשון 13 בדצמבר · 10:00–13:00
+💰 דמי השתתפות: ₹200 לשחקן/ית | חינם לחברי מועדון הנוער (Youth Club members).
+✅ ההרשמה מאושרת סופית רק לאחר אימות התשלום. מספר המקומות מוגבל.
+⏳ ההרשמה נסגרת בתאריך 10.12.
+
+קטגוריות גיל: ילדים (8–10) | נוער (11–16) | מבוגרים (מעל 16)
+רמות משחק: מתחילים | בינוני | מתקדמים
+ניתן להשאיל מחבט במקום (יש לציין בטופס ההרשמה).`,
+    descriptionEn: `Join our community table tennis tournament! Kids, youth, adults: everyone plays, everyone counts.
+
+📅 Dates & Time: Saturday 12 & Sunday 13 December · 10:00–13:00
+💰 Entry fee: ₹200 per player. Free for Youth Club members.
+✅ Registration is confirmed only after payment. Places are limited.
+⏳ Registration closes on 10.12.
+
+Age groups: Kids 8–10 | Youth 11–16 | Adults (over 16)
+Playing levels: Beginner | Intermediate | Advanced
+Racket borrowing available upon request in the registration form.`,
+    area: 'Colomb',
+    locationDetailsHe: 'מרכז הנוער קולום (ליד שייליש)',
+    locationDetailsEn: 'Colomb Youth Center (near Shailish)',
+    hostName: 'צוות מרכז הנוער גואה',
+    hostNameEn: 'Youth Center Goa Team',
+    hostPhone: '',
+    priceAmount: 200,
+    priceCurrency: 'INR',
+    audience: 'all',
+    ingestionSource: 'web',
+    imageUrl:
+      'https://images.unsplash.com/photo-1534158914592-062992fbe900?auto=format&fit=crop&q=80&w=1000',
+    tags: ['טניס שולחן', 'פינג פונג', 'טורניר', 'קהילה', 'נוער', 'ילדים', 'מבוגרים', 'Table Tennis'],
+    rsvpCount: 0,
+    date: '2026-12-12',
+    dayOfWeek: 6, // Saturday
+    weekCycle: 'all',
+    isYouthCenter: true,
+    startTime: '10:00',
+    endTime: '13:00',
+    registrationFormType: 'table_tennis_tournament',
+    customScheduleHe: 'שבת 12 וראשון 13 בדצמבר · 10:00–13:00',
+    customScheduleEn: 'Saturday 12 & Sunday 13 December · 10:00–13:00',
+    updatedAt: '2026-12-02T12:00:00.000Z',
+  },
 ];

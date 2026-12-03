@@ -170,6 +170,9 @@ export interface LuzEntity {
   isYouthCenter?: boolean;
   isBeitBina?: boolean;
   externalRegistrationUrl?: string;
+  registrationFormType?: 'standard' | 'table_tennis_tournament';
+  customScheduleHe?: string;
+  customScheduleEn?: string;
 
   // 3. Hourly Service / Calendly Availability ('service' | 'event' | 'workshop')
   serviceSubtype?: ServiceSubtype;
