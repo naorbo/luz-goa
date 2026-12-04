@@ -557,7 +557,7 @@ Come learn, create, and build something real together!`,
     titleEn: 'Community Table Tennis Tournament 🏓',
     descriptionHe: `הצטרפו לטורניר טניס השולחן הקהילתי שלנו! ילדים, נוער ומבוגרים: כולם משחקים, כולם נחשבים.
 
-📅 מועדי הטורניר: שבת 12 בדצמבר וראשון 13 בדצמבר · 10:00–13:00
+📅 מועדי הטורניר: שבת 12 בדצמבר החל מ-15:30 · ראשון 13 בדצמבר החל מ-10:00
 💰 דמי השתתפות: ₹200 לשחקן/ית | חינם לחברי מועדון הנוער (Youth Club members).
 ✅ ההרשמה מאושרת סופית רק לאחר אימות התשלום. מספר המקומות מוגבל.
 ⏳ ההרשמה נסגרת בתאריך 10.12.
@@ -567,7 +567,7 @@ Come learn, create, and build something real together!`,
 ניתן להשאיל מחבט במקום (יש לציין בטופס ההרשמה).`,
     descriptionEn: `Join our community table tennis tournament! Kids, youth, adults: everyone plays, everyone counts.
 
-📅 Dates & Time: Saturday 12 & Sunday 13 December · 10:00–13:00
+📅 Dates & Time: Saturday 12 December from 15:30 · Sunday 13 December from 10:00
 💰 Entry fee: ₹200 per player. Free for Youth Club members.
 ✅ Registration is confirmed only after payment. Places are limited.
 ⏳ Registration closes on 10.12.
@@ -593,11 +593,11 @@ Racket borrowing available upon request in the registration form.`,
     dayOfWeek: 6, // Saturday
     weekCycle: 'all',
     isYouthCenter: true,
-    startTime: '10:00',
-    endTime: '13:00',
+    startTime: '15:30',
+    endTime: '',
     registrationFormType: 'table_tennis_tournament',
-    customScheduleHe: 'שבת 12 וראשון 13 בדצמבר · 10:00–13:00',
-    customScheduleEn: 'Saturday 12 & Sunday 13 December · 10:00–13:00',
-    updatedAt: '2026-12-02T12:00:00.000Z',
+    customScheduleHe: 'שבת 12.12 החל מ-15:30 · ראשון 13.12 החל מ-10:00',
+    customScheduleEn: 'Sat 12.12 from 15:30 · Sun 13.12 from 10:00',
+    updatedAt: '2026-12-04T05:08:00.000Z',
   },
 ];

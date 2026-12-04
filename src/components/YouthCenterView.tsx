@@ -3201,8 +3201,8 @@ export const YouthCenterView: React.FC<YouthCenterViewProps> = ({
                 <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm text-ink space-y-1">
                   <div className="font-bold text-ink">
                     {isHe
-                      ? '🏓 טורניר טניס שולחן קהילתי · שבת 12 וראשון 13 בדצמבר (10:00–13:00)'
-                      : '🏓 Community Table Tennis Tournament · Sat 12 & Sun 13 Dec (10:00–13:00)'}
+                      ? '🏓 טורניר טניס שולחן קהילתי · שבת 12.12 החל מ-15:30 · ראשון 13.12 החל מ-10:00'
+                      : '🏓 Community Table Tennis Tournament · Sat 12.12 from 15:30 · Sun 13.12 from 10:00'}
                   </div>
                   <p className="text-xs text-ink-2">
                     {isHe

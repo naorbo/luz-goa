@@ -16,6 +16,8 @@
 ---
 
 ## משימות שהושלמו לאחרונה (Completed)
+- [x] **2026-12-04 | עדכון שעות טורניר טניס השולחן במתנ"ס (`src/data/youthCenterEvents.ts`, `src/components/YouthCenterView.tsx`):**
+  - עודכנו שעות האירוע `yc-2026-12-12-table-tennis-tournament`: **שבת 12.12 החל מ-15:30** ו**ראשון 13.12 החל מ-10:00** (בתיאורים הדו-לשוניים, ב-`customScheduleHe`/`customScheduleEn`, ב-`startTime`, ובבאנר טופס ההרשמה).
 - [x] **2026-12-03 | הוספת הילה (`goelhila@gmail.com`) כמנהלת מתנ"ס בלבד ושליחת הודעת וואטסאפ מהבוט (`src/config/firebase.ts`, `firestore.rules`):**
   - נוספה הילה לרשימת `AUTHORIZED_YOUTH_CENTER_ADMIN_EMAILS` ב-`src/config/firebase.ts` ולפונקציית `isYouthCenterAdmin()` ב-`firestore.rules`, עם גישה מוגבלת למרכז הנוער בלבד (בדומה לנוי ולאושרי, ללא גישה לניהול הכללי או לסביבת TEST).
   - נשלחה להילה הודעת וואטסאפ מהבוט של WADO (`84899274378`) למספר `972543326740` (ID: `3EB0EC0947BE4A8C52C3A4`) עם קישור כניסה ישיר (`https://www.wado.world/?tab=youth_center&admin=1`) והסבר על העריכה והתזכורות האוטומטיות, ותועדה בגיליון Google Sheets (`Whatsapp Messages`).
