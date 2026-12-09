@@ -59,8 +59,8 @@ const hamalMemoryItems = [];
 // Strict Anti-Spam Rate Limiting (prevents flooding even if bot is tagged repeatedly)
 const lastGroupReplyAt = new Map(); // groupJid -> timestamp ms
 const lastUserReplyAt = new Map();  // `${groupJid}:${senderPhone}` -> timestamp ms
-const PUBLIC_SUPPORT_GROUP_COOLDOWN_MS = 5 * 60 * 1000;  // 5 min between replies in public support group
-const PUBLIC_SUPPORT_USER_COOLDOWN_MS = 10 * 60 * 1000;  // 10 min per user in public support group
+const PUBLIC_SUPPORT_GROUP_COOLDOWN_MS = 1 * 60 * 1000;  // 1 min between replies in public support group
+const PUBLIC_SUPPORT_USER_COOLDOWN_MS = 3 * 60 * 1000;   // 3 min per user in public support group
 const INTERNAL_HAMAL_GROUP_COOLDOWN_MS = 8 * 1000;       // 8 sec in internal "חמל להב-מילר"
 
 function isInternalHamalGroupName(name) {
