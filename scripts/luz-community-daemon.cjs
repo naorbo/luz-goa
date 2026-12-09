@@ -64,11 +64,11 @@ const PUBLIC_SUPPORT_USER_COOLDOWN_MS = 3 * 60 * 1000;   // 3 min per user in pu
 const INTERNAL_HAMAL_GROUP_COOLDOWN_MS = 8 * 1000;       // 8 sec in internal "חמל להב-מילר"
 
 function isInternalHamalGroupName(name) {
-  return /חמ"?ל|בדיקות|test/i.test(String(name || ''));
+  return /חמ"?ל|בדיקה|בדיקות|test/i.test(String(name || ''));
 }
 
 function isTestGroupName(name) {
-  return /בדיקות|test/i.test(String(name || ''));
+  return /בדיקה|בדיקות|test/i.test(String(name || ''));
 }
 
 // Live Hamal Google Sheets API (for @bot משימות / משימה / סטטוס)
