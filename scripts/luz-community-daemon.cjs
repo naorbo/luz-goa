@@ -2109,17 +2109,17 @@ async function startDaemon() {
 
   let waVersion;
   try {
-    if (typeof fetchLatestWaWebVersion === 'function') {
-      const latest = await fetchLatestWaWebVersion();
-      if (latest?.version) waVersion = latest.version;
-    } else if (typeof fetchLatestBaileysVersion === 'function') {
+    // Prefer fetchLatestBaileysVersion (matches auth-luz-whatsapp.cjs & avoids 405 from unsupported WA Web beta versions).
+    // On odd reconnect attempts after 405, omit version to let Baileys use its bundled default.
+    if (reconnectAttempts % 2 === 0 && typeof fetchLatestBaileysVersion === 'function') {
       const latest = await fetchLatestBaileysVersion();
       if (latest?.version) waVersion = latest.version;
+    } else if (reconnectAttempts % 3 === 1 && typeof fetchLatestWaWebVersion === 'function') {
+      const latest = await fetchLatestWaWebVersion();
+      if (latest?.version) waVersion = latest.version;
     }
-    if (waVersion) {
-      resolvedWaVersionStr = waVersion.join('.');
-      console.log(`[Baileys] Resolved latest WA Web version: ${resolvedWaVersionStr}`);
-    }
+    resolvedWaVersionStr = waVersion ? waVersion.join('.') : 'bundled_default';
+    console.log(`[Baileys] Using WA version: ${resolvedWaVersionStr} (attempt #${reconnectAttempts})`);
   } catch (err) {
     console.warn('[Baileys] Dynamic WA version fetch failed, using bundled default:', err.message);
   }
@@ -2137,9 +2137,9 @@ async function startDaemon() {
       child: () => ({ trace: () => {}, debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }),
     },
     printQRInTerminal: false,
-    browser: Browsers && typeof Browsers.ubuntu === 'function' ? Browsers.ubuntu('Chrome') : ['Ubuntu', 'Chrome', '22.04.4'],
+    browser: ['LUZ Goa Platform', 'Chrome', '124.0.0'],
     connectTimeoutMs: 60000,
-    keepAliveIntervalMs: 20000,
+    keepAliveIntervalMs: 25000,
   });
 
   sock.ev.on('creds.update', saveCreds);
