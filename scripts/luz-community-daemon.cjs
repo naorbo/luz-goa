@@ -56,6 +56,17 @@ if (process.env.HAMAL_SUPPORT_GROUP_JID) {
 const checkedGroupSubjects = new Map();
 const hamalMemoryItems = [];
 
+// Strict Anti-Spam Rate Limiting (prevents flooding even if bot is tagged repeatedly)
+const lastGroupReplyAt = new Map(); // groupJid -> timestamp ms
+const lastUserReplyAt = new Map();  // `${groupJid}:${senderPhone}` -> timestamp ms
+const PUBLIC_SUPPORT_GROUP_COOLDOWN_MS = 5 * 60 * 1000;  // 5 min between replies in public support group
+const PUBLIC_SUPPORT_USER_COOLDOWN_MS = 10 * 60 * 1000;  // 10 min per user in public support group
+const INTERNAL_HAMAL_GROUP_COOLDOWN_MS = 8 * 1000;       // 8 sec in internal "חמל להב-מילר"
+
+function isInternalHamalGroupName(name) {
+  return /חמ"?ל/i.test(String(name || ''));
+}
+
 // Live Hamal Google Sheets API (for @bot משימות / משימה / סטטוס)
 const HAMAL_SHEETS_API_URL =
   process.env.HAMAL_SHEETS_API_URL ||
@@ -1531,13 +1542,29 @@ async function addHamalTaskToSheet(title, owner) {
   }
 }
 
-async function handleHamalBotCommand(msg, text, senderName) {
+async function handleHamalBotCommand(msg, text, senderName, isInternalHamal) {
   const clean = String(text || '')
     .replace(/@\d+/g, '')
     .replace(/@wado/gi, '')
     .replace(/@spendly\s*bot/gi, '')
     .replace(/וואדו/g, '')
     .trim();
+
+  // In PUBLIC support group ("מערך תמיכה גללי מילר-להב"):
+  // Strictly logistics/rides to & from Victor Hospital (Margao) ONLY — no internal Hamal commands, no chitchat!
+  if (!isInternalHamal) {
+    if (/(?:^|\s)(?:!)?(?:מיקום|כתובת|איפה ויקטור)(?:\s|$)/i.test(clean)) {
+      return `📍 *בי"ח ויקטור (מרגאו):* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`;
+    }
+    if (
+      clean === '' ||
+      /(?:רשימה|הסעות|נסיעות|ציוד|לוגיסטיקה|טרמפ|ויקטור|מרגאו|מרקגאו|דרישות)/i.test(clean)
+    ) {
+      return buildHamalLogisticsReply();
+    }
+    // Ignore unrelated tags silently in public support group to prevent spam
+    return null;
+  }
 
   // Extract quoted message text if the user replied to a message while tagging the bot
   const quotedMsg = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
@@ -1548,7 +1575,7 @@ async function handleHamalBotCommand(msg, text, senderName) {
     ''
   ).trim();
 
-  // 1. Natural action/save request: "תוסיף...", "תשמור...", "תרשום...", "תעדכן...", "משימה..."
+  // 1. Natural action/save request (Internal Hamal only): "תוסיף...", "תשמור...", "תרשום...", "משימה..."
   const isSaveRequest = /^(?:!)?(?:משימה|תוסיף|הוסיף|הוסף|תשמור|שמור|תרשום|רשום|תעדכן|עדכן|לשמור|להוסיף)\b/i.test(
     clean
   );
@@ -1600,9 +1627,9 @@ async function handleHamalBotCommand(msg, text, senderName) {
     return buildHamalLogisticsReply();
   }
 
-  // 6. Any other natural tagged message -> concise 1-line ack (NEVER dump long spam!)
+  // 6. Any other natural tagged message in internal Hamal -> concise 1-line ack
   const shortAck = clean.length > 80 ? clean.slice(0, 77) + '...' : clean;
-  return `קיבלתי ✅ (${shortAck}). לקבלת רשימת הסעות וציוד כתבו *@הבוט רשימה*.`;
+  return `קיבלתי ✅ (${shortAck}). לרשימת הסעות וציוד כתבו *@הבוט רשימה*.`;
 }
 
 async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
@@ -1665,11 +1692,31 @@ async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
   }
 
   if (isMentioned) {
-    const replyText = await handleHamalBotCommand(msg, text, senderName);
+    const isInternal = isInternalHamalGroupName(grpName);
+    const nowMs = Date.now();
+    const groupCooldown = isInternal ? INTERNAL_HAMAL_GROUP_COOLDOWN_MS : PUBLIC_SUPPORT_GROUP_COOLDOWN_MS;
+    const userKey = `${remoteJid}:${senderPhone}`;
+
+    // Strict silent anti-spam cooldown: ignore repeated tags without sending any error/spam message
+    if (nowMs - (lastGroupReplyAt.get(remoteJid) || 0) < groupCooldown) {
+      console.log(`🛡️ [Anti-Spam] Suppressed reply in "${grpName}" (group cooldown active)`);
+      return;
+    }
+    if (!isInternal && nowMs - (lastUserReplyAt.get(userKey) || 0) < PUBLIC_SUPPORT_USER_COOLDOWN_MS) {
+      console.log(`🛡️ [Anti-Spam] Suppressed reply to ${senderName} in "${grpName}" (user cooldown active)`);
+      return;
+    }
+
+    const replyText = await handleHamalBotCommand(msg, text, senderName, isInternal);
+    if (!replyText) return;
+
+    lastGroupReplyAt.set(remoteJid, nowMs);
+    lastUserReplyAt.set(userKey, nowMs);
+
     try {
       await sock.sendMessage(remoteJid, { text: replyText }, { quoted: msg });
       hamalRepliesSentCount++;
-      console.log(`🚑 [Hamal Bot] Replied to ${senderName} in "${grpName}"`);
+      console.log(`🚑 [Hamal Bot] Replied to ${senderName} in "${grpName}" (internal=${isInternal})`);
     } catch (err) {
       console.error('[Hamal Bot] Failed to send reply:', err.message);
     }
