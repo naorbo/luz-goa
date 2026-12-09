@@ -1289,42 +1289,63 @@ function isBotMentionedInGroup(msg, text) {
     }
   }
 
-  return /(?:@wado\b|וואדו|!רשימה|רשימה!|!הסעות|הסעות!|!ציוד|!לוגיסטיקה|!נסיעות|!משימות|!משימה|!סטטוס|!מיקום|\/רשימה|\/הסעות)/i.test(
+  return /(?:@wado\b|וואדו|!רשימה|רשימה!|!הסעות|הסעות!|!ציוד|!לוגיסטיקה|!נסיעות|!משימות|!משימה|!סטטוס|!מיקום|\/רשימה|\/הסעות|!list\b|list!|!rides\b|!supplies\b|!logistics\b|!status\b|!tasks\b|!location\b)/i.test(
     text
   );
+}
+
+function detectReplyLanguage(cleanText, groupName) {
+  if (/[\u0590-\u05FF]/.test(cleanText)) return 'he';
+  if (/[a-zA-Z]{2,}/.test(cleanText)) return 'en';
+  // Empty tag: match group's language (English for "Miller-Lahav General Support Network", Hebrew otherwise)
+  return /[a-zA-Z]{4,}/.test(String(groupName || '')) && !/[\u0590-\u05FF]/.test(String(groupName || ''))
+    ? 'en'
+    : 'he';
 }
 
 function classifyHamalLogisticsMessage(text) {
   const clean = String(text || '').trim();
   if (clean.length < 10) return null;
 
-  // Require explicit travel/transport intent (NOT just mentioning "Victor" or "hospital" in general chat)
+  // Require explicit travel/transport intent (Hebrew + English)
   const hasTravelAction =
-    /נוסע|נוסעת|נוסעים|יוצא(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו|היום|מחר)|חוזר(?:ת|ים)?\s*(?:מ|ל|בעוד|ב-?\d|עכשיו|היום|מחר)|טרמפ|הסעה|הסעות|מקום ברכב|מקומות פנויים|מקומות ברכב|יוצא רכב|רכב יוצא|פנוי(?:ה|ים)?\s*להסיע|צריך(?:ה|ים)?\s*(?:הסעה|טרמפ)|מחפש(?:ת|ים)?\s*(?:הסעה|טרמפ)|driving to|going to.*hospital|need a ride|offering a ride/i.test(
+    /נוסע|נוסעת|נוסעים|יוצא(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו|היום|מחר)|חוזר(?:ת|ים)?\s*(?:מ|ל|בעוד|ב-?\d|עכשיו|היום|מחר)|טרמפ|הסעה|הסעות|מקום ברכב|מקומות פנויים|מקומות ברכב|יוצא רכב|רכב יוצא|פנוי(?:ה|ים)?\s*להסיע|צריך(?:ה|ים)?\s*(?:הסעה|טרמפ)|מחפש(?:ת|ים)?\s*(?:הסעה|טרמפ)|driving\s+(?:to|from|back)|going\s+(?:to|back)|heading\s+(?:to|from|back)|leaving\s+(?:to|for|from)|returning\s+from|coming\s+back\s+from|need\s+a\s+(?:ride|lift)|looking\s+for\s+a\s+(?:ride|lift)|anyone\s+(?:going|driving|heading|leaving|returning)|offering\s+a\s+ride|spare\s+seats?|seats?\s+available|carpool|shuttle/i.test(
       clean
     );
   const hasHospitalOrArea =
-    /ויקטור|victor|מרגאו|מרקגאו|margao|בית חולים|ביה"?ח|ביהח|פלולם|פאלולם|אגונדה|פטנם|משמרת/i.test(clean) ||
+    /ויקטור|victor|victory|מרגאו|מרקגאו|margao|בית חולים|ביה"?ח|ביהח|hospital|פלולם|פאלולם|palolem|אגונדה|agonda|פטנם|patnem|colomb|canacona|משמרת|shift/i.test(
+      clean
+    ) ||
     hasFuzzyHebrewKeyword(clean, ['ויקטור', 'מרגאו', 'מרקגאו', 'פלולם', 'אגונדה']);
 
-  // Require explicit physical logistics items (NOT generic words like "דברים חשובים" or "לשלוח הודעות")
-  const hasEquipKeywords =
-    /(?:ציוד|שקית|שקיות|תיק|תיקים|אוכל|ארוחה|ארוחות|סיר|קופסא|קופסה|תרופות|תרופה|מטען|בגדים|מגבות|חבילה|משלוח|מפתח|מפתחות)\b/i.test(
+  // Require explicit physical logistics items (Hebrew + English)
+  const hasEquipHe =
+    /(?:ציוד|שקית|שקיות|תיק|תיקים|אוכל|ארוחה|ארוחות|סיר|קופסא|קופסה|תרופות|תרופה|מטען|בגדים|מגבות|חבילה|משלוח|מפתח|מפתחות)/i.test(
       clean
     ) &&
     /(?:להעביר|להביא|לאסוף|איסוף|לשלוח|צריך|צריכה|מוכן|מוכנה|לויקטור|לבי"?ח|לבית חולים|למשפח|מהבית|מנאור|מגלי|מפאלולם|מפלולם)/i.test(
       clean
     );
+  const hasEquipEn =
+    /\b(?:equipment|supplies|bag|bags|food|meal|meals|soup|medicine|meds|charger|clothes|towels|package|parcel|delivery|items)\b/i.test(
+      clean
+    ) &&
+    /\b(?:deliver|bring|take|drop\s*off|dropoff|pick\s*up|pickup|send|ready|victor|hospital|margao|family|families|palolem|patnem|agonda)\b/i.test(
+      clean
+    );
+  const hasEquipKeywords = hasEquipHe || hasEquipEn;
 
-  const isRide = hasTravelAction && (hasHospitalOrArea || /טרמפ|הסעה|הסעות|מקומות/i.test(clean));
+  const isRide =
+    hasTravelAction &&
+    (hasHospitalOrArea || /טרמפ|הסעה|הסעות|מקומות|carpool|shuttle|need a ride|offering a ride|spare seat/i.test(clean));
   if (!isRide && !hasEquipKeywords) return null;
 
   const isNeedRide =
-    /צריך(?:ה|ים)?\s*(?:הסעה|טרמפ|להגיע|לחזור)|מחפש(?:ת|ים)?\s*(?:הסעה|טרמפ|מישהו שנוסע|רכב)|מישהו\s*(?:נוסע|יוצא|חוזר)|יש מישהו ש(?:נוסע|יוצא|חוזר)|מי נוסע|מי יוצא|אפשר טרמפ|need a ride/i.test(
+    /צריך(?:ה|ים)?\s*(?:הסעה|טרמפ|להגיע|לחזור)|מחפש(?:ת|ים)?\s*(?:הסעה|טרמפ|מישהו שנוסע|רכב)|מישהו\s*(?:נוסע|יוצא|חוזר)|יש מישהו ש(?:נוסע|יוצא|חוזר)|מי נוסע|מי יוצא|אפשר טרמפ|need\s+a\s+(?:ride|lift)|looking\s+for\s+a\s+(?:ride|lift)|anyone\s+(?:going|driving|heading|leaving|returning)|can\s+someone\s+drive/i.test(
       clean
     );
   const isOfferRide =
-    /(?:אני|אנחנו)\s*(?:נוסע|נוסעת|נוסעים|יוצא|יוצאת|יוצאים|חוזר|חוזרת)|יוצא(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|נוסע(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|יש\s*(?:לי|לנו)?\s*\d?\s*מקומ|פנוי(?:ה|ים)?\s*להסיע|יוצא רכב|רכב יוצא|driving to|offering a ride/i.test(
+    /(?:אני|אנחנו)\s*(?:נוסע|נוסעת|נוסעים|יוצא|יוצאת|יוצאים|חוזר|חוזרת)|יוצא(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|נוסע(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|יש\s*(?:לי|לנו)?\s*\d?\s*מקומ|פנוי(?:ה|ים)?\s*להסיע|יוצא רכב|רכב יוצא|(?:i'?m|i am|we'?re|we are)\s+(?:driving|going|heading|leaving|returning)|driving\s+(?:to|from)|offering\s+a\s+ride|spare\s+seats?|seats?\s+available/i.test(
       clean
     );
 
@@ -1337,14 +1358,14 @@ function classifyHamalLogisticsMessage(text) {
     itemType = 'ride_offer';
   }
 
-  let direction = 'כללי';
-  if (/חזרה|חוזר|חוזרת|חוזרים|מבי"?ח|מויקטור|ממרגאו|ממרקגאו/i.test(clean)) {
-    direction = 'חזרה מבי"ח ויקטור / מרגאו';
+  let direction = 'general';
+  if (/חזרה|חוזר|חוזרת|חוזרים|מבי"?ח|מויקטור|ממרגאו|ממרקגאו|back\s+from|returning\s+from|from\s+(?:victor|victory|margao|the\s+hospital|hospital)/i.test(clean)) {
+    direction = 'from_hospital';
   } else if (
-    /ויקטור|victor|מרגאו|מרקגאו|margao|לבי"?ח|לבית חולים|ביהח/i.test(clean) ||
+    /ויקטור|victor|victory|מרגאו|מרקגאו|margao|לבי"?ח|לבית חולים|ביהח|to\s+(?:victor|victory|margao|the\s+hospital|hospital)/i.test(clean) ||
     hasFuzzyHebrewKeyword(clean, ['ויקטור', 'מרגאו', 'מרקגאו'])
   ) {
-    direction = 'לבי"ח ויקטור / מרגאו';
+    direction = 'to_hospital';
   }
 
   const singleLine = clean.replace(/\s+/g, ' ').trim();
@@ -1446,7 +1467,17 @@ function getOpenHamalLogisticsItems(hoursBack = 36) {
     .slice(0, 40);
 }
 
-function buildHamalLogisticsReply(currentGroupJid, isTestGroup) {
+function formatDirectionLabel(dir, lang) {
+  if (dir === 'to_hospital' || dir === 'לבי"ח ויקטור / מרגאו') {
+    return lang === 'en' ? ' [To Victor Hospital / Margao]' : ' [לבי"ח ויקטור / מרגאו]';
+  }
+  if (dir === 'from_hospital' || dir === 'חזרה מבי"ח ויקטור / מרגאו') {
+    return lang === 'en' ? ' [Back from Victor Hospital]' : ' [חזרה מבי"ח ויקטור / מרגאו]';
+  }
+  return '';
+}
+
+function buildHamalLogisticsReply(currentGroupJid, isTestGroup, lang = 'he') {
   const allItems = getOpenHamalLogisticsItems(36);
   // Isolate test group items so tests NEVER pollute real Hamal / Support lists
   const items = allItems.filter((it) => {
@@ -1459,11 +1490,53 @@ function buildHamalLogisticsReply(currentGroupJid, isTestGroup) {
   const ridesNeed = items.filter((i) => (i.item_type || i.itemType) === 'ride_need');
   const equipment = items.filter((i) => (i.item_type || i.itemType) === 'equipment');
 
-  const nowTime = new Date().toLocaleTimeString('he-IL', {
+  const nowTime = new Date().toLocaleTimeString('en-GB', {
     timeZone: 'Asia/Kolkata',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   });
+
+  if (lang === 'en') {
+    if (items.length === 0) {
+      return [
+        `📋 *Rides & Logistics Summary — Miller-Lahav Support* (${nowTime})`,
+        ``,
+        `There are currently no open rides or delivery requests from the last 36 hours.`,
+        `Post here if you're driving to/from Victor Hospital (Margao), need a ride, or have supplies/food to send — I'll track it automatically.`,
+      ].join('\n');
+    }
+
+    const fmtEn = (list) =>
+      list.map((it) => {
+        const who = it.sender_name || it.senderName || it.sender_phone || it.senderPhone || 'Member';
+        const hhmm = String(it.time_str || it.timeStr || '').slice(0, 5);
+        const dir = formatDirectionLabel(it.direction, 'en');
+        return `• *${who}* (${hhmm})${dir}: ${it.summary}`;
+      });
+
+    const lines = [
+      `📋 *Rides & Logistics Summary — Miller-Lahav Support*`,
+      `🕒 Updated ${nowTime} IST (last 36 hours)`,
+      `━━━━━━━━━━━━━━━━━━━━`,
+    ];
+    if (ridesOffer.length > 0) lines.push(``, `🚗 *Drivers / Rides (Victor Hospital / Margao):*`, ...fmtEn(ridesOffer));
+    if (ridesNeed.length > 0) lines.push(``, `🙋 *Looking for a Ride:*`, ...fmtEn(ridesNeed));
+    if (equipment.length > 0) lines.push(``, `📦 *Supplies / Food / Deliveries:*`, ...fmtEn(equipment));
+    if (ridesOffer.length > 0 && (ridesNeed.length > 0 || equipment.length > 0)) {
+      lines.push(
+        ``,
+        `💡 *Match Tip:* *${ridesOffer.length}* ride(s) and *${ridesNeed.length + equipment.length}* ride/delivery request(s) are open — great chance to coordinate!`
+      );
+    }
+    lines.push(
+      ``,
+      `────────────────────`,
+      `✅ To clear a handled item: Reply to the original message with *done* or ✅.`,
+      `🔗 Support Portal: https://hamal-goa.pages.dev/?lang=en`
+    );
+    return lines.join('\n');
+  }
 
   if (items.length === 0) {
     return [
@@ -1471,8 +1544,6 @@ function buildHamalLogisticsReply(currentGroupJid, isTestGroup) {
       ``,
       `אין כרגע דרישות פתוחות להסעות או ציוד ב-36 השעות האחרונות.`,
       `כתבו בקבוצה אם אתם נוסעים לויקטור/מרגאו, צריכים טרמפ או יש ציוד להעביר — וארכז הכל אוטומטית.`,
-      ``,
-      `💡 *פקודות נוספות בתיוג:* \`משימות\` | \`משימה <טקסט>\` | \`סטטוס\` | \`מיקום\``,
     ].join('\n');
   }
 
@@ -1480,13 +1551,13 @@ function buildHamalLogisticsReply(currentGroupJid, isTestGroup) {
     list.map((it) => {
       const who = it.sender_name || it.senderName || it.sender_phone || it.senderPhone || 'חבר קהילה';
       const hhmm = String(it.time_str || it.timeStr || '').slice(0, 5);
-      const dir = it.direction && it.direction !== 'כללי' ? ` [${it.direction}]` : '';
+      const dir = formatDirectionLabel(it.direction, 'he');
       return `• *${who}* (${hhmm})${dir}: ${it.summary}`;
     });
 
   const lines = [
     `📋 *ריכוז נסיעות וציוד לוגיסטי – חמ"ל ומערך תמיכה*`,
-    `🕒 מעודכן לשעה ${nowTime} (מאוחד משתי הקבוצות • 36 שעות אחרונות)`,
+    `🕒 מעודכן לשעה ${nowTime} (36 שעות אחרונות)`,
     `━━━━━━━━━━━━━━━━━━━━`,
   ];
 
@@ -1511,7 +1582,6 @@ function buildHamalLogisticsReply(currentGroupJid, isTestGroup) {
     ``,
     `────────────────────`,
     `✅ לסימון בקשה כטופלה: השיבו (Reply) על ההודעה המקורית עם *טופל* או ✅.`,
-    `⚡ פקודות חמ"ל בתיוג: *משימות* | *משימה <טקסט>* | *סטטוס* | *מיקום*`,
     `🔗 פורטל: https://hamal-goa.pages.dev`
   );
 
