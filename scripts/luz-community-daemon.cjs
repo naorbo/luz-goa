@@ -1633,21 +1633,25 @@ async function handleHamalBotCommand(msg, text, senderName, isInternalHamal, rem
     .replace(/וואדו/g, '')
     .trim();
 
-  // In PUBLIC support group ("Miller-Lahav General Support Network" / "מערך תמיכה גללי מילר-להב"):
+  const grpName = hamalSupportGroups.get(remoteJid) || '';
+  const lang = detectReplyLanguage(clean, grpName);
+
+  // In PUBLIC support group ("Miller-Lahav General Support Network"):
   // Strictly logistics/rides to & from Victor Hospital (Margao) ONLY — no internal Hamal commands, no chitchat!
   if (!isInternalHamal) {
-    if (/(?:^|\s)(?:!)?(?:מיקום|כתובת|איפה ויקטור|location|address|map|maps)(?:\s|$)/i.test(clean)) {
-      return `📍 *Victor Hospital (Margao) / בי"ח ויקטור:* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`;
+    if (/(?:^|\s)(?:!)?(?:מיקום|כתובת|איפה ויקטור|location|address|map|maps)(?:!)?(?:$|\s|[?.])/i.test(clean)) {
+      return lang === 'en'
+        ? `📍 *Victor Hospital (Margao):* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`
+        : `📍 *בי"ח ויקטור (מרגאו):* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`;
     }
     if (
       clean === '' ||
-      /(?:רשימה|הסעות|נסיעות|ציוד|לוגיסטיקה|טרמפ|ויקטור|מרגאו|מרקגאו|דרישות|list|rides|ride|shuttle|car|driver|equipment|supplies|food|delivery|logistics|victor|margao|hospital)/i.test(
+      /(?:רשימה|הסעות|נסיעות|ציוד|לוגיסטיקה|טרמפ|ויקטור|מרגאו|מרקגאו|דרישות|נוסע|יוצא|list|rides|ride|shuttle|car|driver|equipment|supplies|food|delivery|logistics|victor|margao|hospital|driving|going|anyone)/i.test(
         clean
       )
     ) {
-      return buildHamalLogisticsReply(remoteJid, isTestGroup);
+      return buildHamalLogisticsReply(remoteJid, isTestGroup, lang);
     }
-    // Ignore unrelated tags silently in public support group to prevent spam
     return null;
   }
 
@@ -1660,63 +1664,82 @@ async function handleHamalBotCommand(msg, text, senderName, isInternalHamal, rem
     ''
   ).trim();
 
-  // 1. Natural action/save request (Internal Hamal only): "תוסיף...", "תשמור...", "תרשום...", "משימה..."
-  const isSaveRequest = /^(?:!)?(?:משימה|תוסיף|הוסיף|הוסף|תשמור|שמור|תרשום|רשום|תעדכן|עדכן|לשמור|להוסיף)(?:$|[\s.,!?:;-])/i.test(
+  // 1. Natural action/save request (Internal Hamal / Test only)
+  const isSaveRequest = /^(?:!)?(?:משימה|תוסיף|הוסיף|הוסף|תשמור|שמור|תרשום|רשום|תעדכן|עדכן|לשמור|להוסיף|add|save|task|note|log)(?:$|[\s.,!?:;-])/i.test(
     clean
   );
   if (isSaveRequest) {
-    const cleanAction = clean.replace(/^(?:!)?משימה(?:\s+חדשה)?[:\s-]*/i, '').trim() || clean;
+    const cleanAction = clean.replace(/^(?:!)?(?:משימה(?:\s+חדשה)?|task)[:\s-]*/i, '').trim() || clean;
     const fullRecord = quotedText
-      ? `${cleanAction} | פרטים מההודעה: ${quotedText.replace(/\s+/g, ' ').slice(0, 220)}`
+      ? `${cleanAction} | Ref: ${quotedText.replace(/\s+/g, ' ').slice(0, 220)}`
       : cleanAction;
     const res = await addHamalTaskToSheet(fullRecord, senderName);
+    const shortDesc = cleanAction.length > 90 ? cleanAction.slice(0, 87) + '...' : cleanAction;
     if (res && res.ok) {
-      const shortDesc = cleanAction.length > 90 ? cleanAction.slice(0, 87) + '...' : cleanAction;
-      return `קיבלתי ✅ ${shortDesc} — נשמר במאגר החמ"ל (#${res.id || ''}).`;
+      return lang === 'en'
+        ? `Got it ✅ Saved to the Hamal sheet (#${res.id || ''}): ${shortDesc}`
+        : `קיבלתי ✅ ${shortDesc} — נשמר במאגר החמ"ל (#${res.id || ''}).`;
     }
-    return `קיבלתי ✅ רשמתי אצלי: ${cleanAction}`;
+    return lang === 'en' ? `Got it ✅ Noted: ${shortDesc}` : `קיבלתי ✅ רשמתי אצלי: ${shortDesc}`;
   }
 
-  // 2. List open tasks from Google Sheets: "משימות"
-  if (/(?:^|\s)(?:!)?משימות(?:!)?(?:$|\s|[?.])/i.test(clean)) {
+  // 2. List open tasks from Google Sheets
+  if (/(?:^|\s)(?:!)?(?:משימות|tasks)(?:!)?(?:$|\s|[?.])/i.test(clean)) {
     const sheets = await fetchHamalSheetAdminData();
-    if (!sheets) return `⚠️ לא הצלחתי למשוך משימות מהגיליון כרגע.`;
+    if (!sheets) {
+      return lang === 'en' ? `⚠️ Could not fetch tasks from the sheet right now.` : `⚠️ לא הצלחתי למשוך משימות מהגיליון כרגע.`;
+    }
     const openTasks = (sheets.tasks || []).filter((r) => String(r[1] || '') !== 'בוצע');
-    if (openTasks.length === 0) return `✅ אין כרגע משימות פתוחות בגיליון החמ"ל.`;
+    if (openTasks.length === 0) {
+      return lang === 'en' ? `✅ No open tasks in the Hamal sheet right now.` : `✅ אין כרגע משימות פתוחות בגיליון החמ"ל.`;
+    }
     const list = openTasks.map((r) => `• *#${r[0]}* [${r[1] || 'פתוח'}] ${r[3]}${r[4] ? ` (${r[4]})` : ''}`);
-    return [`✅ *משימות פתוחות (${openTasks.length}):*`, ...list].join('\n');
+    const head = lang === 'en' ? `✅ *Open Hamal Tasks (${openTasks.length}):*` : `✅ *משימות פתוחות (${openTasks.length}):*`;
+    return [head, ...list].join('\n');
   }
 
-  // 3. Live Hamal KPI status from Google Sheets: "סטטוס"
-  if (/(?:^|\s)(?:!)?סטטוס(?:!)?(?:$|\s|[?.])/i.test(clean)) {
+  // 3. Live Hamal KPI status from Google Sheets
+  if (/(?:^|\s)(?:!)?(?:סטטוס|status)(?:!)?(?:$|\s|[?.])/i.test(clean)) {
     const sheets = await fetchHamalSheetAdminData();
-    if (!sheets) return `⚠️ לא הצלחתי למשוך תמונת מצב מהגיליון כרגע.`;
+    if (!sheets) {
+      return lang === 'en' ? `⚠️ Could not fetch live status right now.` : `⚠️ לא הצלחתי למשוך תמונת מצב מהגיליון כרגע.`;
+    }
     const openTasks = (sheets.tasks || []).filter((r) => String(r[1] || '') !== 'בוצע').length;
     const openLogistics = getOpenHamalLogisticsItems(36).length;
+    if (lang === 'en') {
+      return [
+        `📊 *Goa Hamal Live Status:*`,
+        `🩸 Blood/Rides: *${(sheets.blood || []).length}* | 🏥 Shifts: *${(sheets.visits || []).length}* | 🚗 Cars: *${(sheets.vehicles || []).length}* | 🍲 Food: *${(sheets.food || []).length}* | 📦 Open Logistics: *${openLogistics}* | ✅ Tasks: *${openTasks}*`,
+      ].join('\n');
+    }
     return [
       `📊 *סטטוס חמ"ל גואה:*`,
       `🩸 דם/הסעות: *${(sheets.blood || []).length}* | 🏥 משמרות: *${(sheets.visits || []).length}* | 🚗 רכבים: *${(sheets.vehicles || []).length}* | 🍲 אוכל: *${(sheets.food || []).length}* | 📦 לוגיסטיקה פתוחה: *${openLogistics}* | ✅ משימות: *${openTasks}*`,
     ].join('\n');
   }
 
-  // 4. Quick Hospital Location / Info: "מיקום" / "כתובת"
-  if (/(?:^|\s)(?:!)?(?:מיקום|כתובת|איפה ויקטור|location|address)(?:!)?(?:$|\s|[?.])/i.test(clean)) {
-    return `📍 *בי"ח ויקטור (מרגאו):* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`;
+  // 4. Quick Hospital Location / Info
+  if (/(?:^|\s)(?:!)?(?:מיקום|כתובת|איפה ויקטור|location|address|map|maps)(?:!)?(?:$|\s|[?.])/i.test(clean)) {
+    return lang === 'en'
+      ? `📍 *Victor Hospital (Margao):* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`
+      : `📍 *בי"ח ויקטור (מרגאו):* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`;
   }
 
-  // 5. Explicit logistics list request OR natural ride/equipment question ("מישהו נוסע למרגאו?", "רשימה", "הסעות", "ציוד")
+  // 5. Explicit logistics list request OR natural ride/equipment question (HE + EN)
   if (
     clean === '' ||
-    /(?:רשימה|הסעות|נסיעות|ציוד|לוגיסטיקה|טרמפ|דרישות|ויקטור|מרגאו|מרקגאו|נוסע|נוסעת|יוצא|יוצאת|list|rides|shuttle|supplies)/i.test(
+    /(?:רשימה|הסעות|נסיעות|ציוד|לוגיסטיקה|טרמפ|דרישות|ויקטור|מרגאו|מרקגאו|נוסע|נוסעת|יוצא|יוצאת|list|rides|ride|shuttle|supplies|equipment|logistics|victor|margao|hospital|driving|going|anyone)/i.test(
       clean
     )
   ) {
-    return buildHamalLogisticsReply();
+    return buildHamalLogisticsReply(remoteJid, isTestGroup, lang);
   }
 
   // 6. Any other natural tagged message in internal Hamal -> concise 1-line ack
   const shortAck = clean.length > 80 ? clean.slice(0, 77) + '...' : clean;
-  return `קיבלתי ✅ (${shortAck}). לרשימת הסעות וציוד כתבו *@הבוט רשימה*.`;
+  return lang === 'en'
+    ? `Got it ✅ (${shortAck}). Tag me with *list* for open rides & deliveries.`
+    : `קיבלתי ✅ (${shortAck}). לרשימת הסעות וציוד כתבו *@הבוט רשימה*.`;
 }
 
 async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
