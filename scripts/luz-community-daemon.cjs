@@ -1604,8 +1604,46 @@ async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
     return;
   }
 
-  // 2. Check if someone tagged/mentioned the bot -> reply immediately with requested command or logistics digest
-  if (isBotMentionedInGroup(msg, text)) {
+  // 2. Check if someone tagged/mentioned the bot
+  const isMentioned = isBotMentionedInGroup(msg, text);
+  const textWithoutMention = String(text || '')
+    .replace(/@\d+/g, '')
+    .replace(/@wado/gi, '')
+    .replace(/וואדו/g, '')
+    .trim();
+
+  // If message contains a logistics ride/equipment item (even if bot was tagged in the same message!), save it first
+  const isExplicitCommand = /^(?:!)?(?:רשימה|הסעות|ציוד|לוגיסטיקה|נסיעות|משימות|משימה|סטטוס|מיקום|כתובת|איפה ויקטור)\b/i.test(
+    textWithoutMention
+  );
+  const parsed = !isExplicitCommand ? classifyHamalLogisticsMessage(textWithoutMention || text) : null;
+  if (parsed) {
+    saveHamalLogisticsItem({
+      id: msg.key.id || `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      groupJid: remoteJid,
+      senderName,
+      senderPhone,
+      itemType: parsed.itemType,
+      direction: parsed.direction,
+      summary: parsed.summary,
+      rawText: text,
+      status: 'open',
+      timestamp,
+      dateStr,
+      timeStr,
+      createdAt: new Date().toISOString(),
+    });
+    console.log(
+      `🚑 [Hamal Logistics] Captured [${parsed.itemType}] in "${grpName}" from ${senderName}: ${parsed.summary.slice(0, 60)}`
+    );
+    // Silent emoji reaction (no group spam!) so sender sees immediately that the bot recorded it
+    const reactEmoji = parsed.itemType === 'equipment' ? '📦' : '🚗';
+    try {
+      await sock.sendMessage(remoteJid, { react: { text: reactEmoji, key: msg.key } });
+    } catch {}
+  }
+
+  if (isMentioned) {
     const replyText = await handleHamalBotCommand(text, senderName);
     try {
       await sock.sendMessage(remoteJid, { text: replyText }, { quoted: msg });
@@ -1614,31 +1652,7 @@ async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
     } catch (err) {
       console.error('[Hamal Bot] Failed to send reply:', err.message);
     }
-    return;
   }
-
-  // 3. Otherwise, silently classify & store ride/equipment logistics requests
-  const parsed = classifyHamalLogisticsMessage(text);
-  if (!parsed) return;
-
-  saveHamalLogisticsItem({
-    id: msg.key.id || `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    groupJid: remoteJid,
-    senderName,
-    senderPhone,
-    itemType: parsed.itemType,
-    direction: parsed.direction,
-    summary: parsed.summary,
-    rawText: text,
-    status: 'open',
-    timestamp,
-    dateStr,
-    timeStr,
-    createdAt: new Date().toISOString(),
-  });
-  console.log(
-    `🚑 [Hamal Logistics] Captured [${parsed.itemType}] in "${grpName}" from ${senderName}: ${parsed.summary.slice(0, 60)}`
-  );
 }
 
 // Built-in HTTP Server
