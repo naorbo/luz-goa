@@ -64,7 +64,11 @@ const PUBLIC_SUPPORT_USER_COOLDOWN_MS = 3 * 60 * 1000;   // 3 min per user in pu
 const INTERNAL_HAMAL_GROUP_COOLDOWN_MS = 8 * 1000;       // 8 sec in internal "חמל להב-מילר"
 
 function isInternalHamalGroupName(name) {
-  return /חמ"?ל/i.test(String(name || ''));
+  return /חמ"?ל|בדיקות|test/i.test(String(name || ''));
+}
+
+function isTestGroupName(name) {
+  return /בדיקות|test/i.test(String(name || ''));
 }
 
 // Live Hamal Google Sheets API (for @bot משימות / משימה / סטטוס)
@@ -1442,8 +1446,15 @@ function getOpenHamalLogisticsItems(hoursBack = 36) {
     .slice(0, 40);
 }
 
-function buildHamalLogisticsReply() {
-  const items = getOpenHamalLogisticsItems(36);
+function buildHamalLogisticsReply(currentGroupJid, isTestGroup) {
+  const allItems = getOpenHamalLogisticsItems(36);
+  // Isolate test group items so tests NEVER pollute real Hamal / Support lists
+  const items = allItems.filter((it) => {
+    const gJid = it.group_jid || it.groupJid || '';
+    const gName = hamalSupportGroups.get(gJid) || '';
+    const itemIsTest = isTestGroupName(gName);
+    return isTestGroup ? gJid === currentGroupJid : !itemIsTest;
+  });
   const ridesOffer = items.filter((i) => (i.item_type || i.itemType) === 'ride_offer');
   const ridesNeed = items.filter((i) => (i.item_type || i.itemType) === 'ride_need');
   const equipment = items.filter((i) => (i.item_type || i.itemType) === 'equipment');
@@ -1544,7 +1555,7 @@ async function addHamalTaskToSheet(title, owner) {
   }
 }
 
-async function handleHamalBotCommand(msg, text, senderName, isInternalHamal) {
+async function handleHamalBotCommand(msg, text, senderName, isInternalHamal, remoteJid, isTestGroup) {
   const clean = String(text || '')
     .replace(/@\d+/g, '')
     .replace(/@wado/gi, '')
@@ -1564,7 +1575,7 @@ async function handleHamalBotCommand(msg, text, senderName, isInternalHamal) {
         clean
       )
     ) {
-      return buildHamalLogisticsReply();
+      return buildHamalLogisticsReply(remoteJid, isTestGroup);
     }
     // Ignore unrelated tags silently in public support group to prevent spam
     return null;
@@ -1694,8 +1705,9 @@ async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
 
   if (isMentioned) {
     const isInternal = isInternalHamalGroupName(grpName);
+    const isTest = isTestGroupName(grpName);
     const nowMs = Date.now();
-    const groupCooldown = isInternal ? INTERNAL_HAMAL_GROUP_COOLDOWN_MS : PUBLIC_SUPPORT_GROUP_COOLDOWN_MS;
+    const groupCooldown = isTest ? 2000 : isInternal ? INTERNAL_HAMAL_GROUP_COOLDOWN_MS : PUBLIC_SUPPORT_GROUP_COOLDOWN_MS;
     const userKey = `${remoteJid}:${senderPhone}`;
 
     // Strict silent anti-spam cooldown: ignore repeated tags without sending any error/spam message
@@ -1708,7 +1720,7 @@ async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
       return;
     }
 
-    const replyText = await handleHamalBotCommand(msg, text, senderName, isInternal);
+    const replyText = await handleHamalBotCommand(msg, text, senderName, isInternal, remoteJid, isTest);
     if (!replyText) return;
 
     lastGroupReplyAt.set(remoteJid, nowMs);
