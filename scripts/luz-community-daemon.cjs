@@ -1279,28 +1279,35 @@ function isBotMentionedInGroup(msg, text) {
 
 function classifyHamalLogisticsMessage(text) {
   const clean = String(text || '').trim();
-  if (clean.length < 8) return null;
+  if (clean.length < 10) return null;
 
-  const hasRideKeywords =
-    /ויקטור|victor|מרגאו|מרקגאו|מארקגאו|margao|בית חולים|ביה"?ח|ביהח|נוסע|נוסעת|נוסעים|יוצא|יוצאת|יוצאים|חוזר|חוזרת|חוזרים|רכב|טרמפ|הסעה|הסעות|מקום ברכב|מקומות פנויים|מקומות ברכב|משמרת|מונית/i.test(
+  // Require explicit travel/transport intent (NOT just mentioning "Victor" or "hospital" in general chat)
+  const hasTravelAction =
+    /נוסע|נוסעת|נוסעים|יוצא(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו|היום|מחר)|חוזר(?:ת|ים)?\s*(?:מ|ל|בעוד|ב-?\d|עכשיו|היום|מחר)|טרמפ|הסעה|הסעות|מקום ברכב|מקומות פנויים|מקומות ברכב|יוצא רכב|רכב יוצא|פנוי(?:ה|ים)?\s*להסיע|צריך(?:ה|ים)?\s*(?:הסעה|טרמפ)|מחפש(?:ת|ים)?\s*(?:הסעה|טרמפ)|driving to|going to.*hospital|need a ride|offering a ride/i.test(
       clean
-    ) ||
-    hasFuzzyHebrewKeyword(clean, ['ויקטור', 'מרגאו', 'מרקגאו', 'הסעה', 'טרמפ', 'נוסע', 'נוסעת', 'משמרת']);
+    );
+  const hasHospitalOrArea =
+    /ויקטור|victor|מרגאו|מרקגאו|margao|בית חולים|ביה"?ח|ביהח|פלולם|פאלולם|אגונדה|פטנם|משמרת/i.test(clean) ||
+    hasFuzzyHebrewKeyword(clean, ['ויקטור', 'מרגאו', 'מרקגאו', 'פלולם', 'אגונדה']);
 
+  // Require explicit physical logistics items (NOT generic words like "דברים חשובים" or "לשלוח הודעות")
   const hasEquipKeywords =
-    /ציוד|שקית|שקיות|תיק|תיקים|אוכל|ארוחה|ארוחות|סיר|קופסא|קופסה|תרופות|תרופה|מטען|בגדים|משלוח|להעביר|להביא|לאסוף|איסוף|לשלוח|חבילה|דברים|מבית|מהבית|למשפחה|למשפחות/i.test(
+    /(?:ציוד|שקית|שקיות|תיק|תיקים|אוכל|ארוחה|ארוחות|סיר|קופסא|קופסה|תרופות|תרופה|מטען|בגדים|מגבות|חבילה|משלוח|מפתח|מפתחות)\b/i.test(
       clean
-    ) ||
-    hasFuzzyHebrewKeyword(clean, ['ציוד', 'אוכל', 'תרופות', 'להעביר', 'לאסוף', 'משלוח']);
+    ) &&
+    /(?:להעביר|להביא|לאסוף|איסוף|לשלוח|צריך|צריכה|מוכן|מוכנה|לויקטור|לבי"?ח|לבית חולים|למשפח|מהבית|מנאור|מגלי|מפאלולם|מפלולם)/i.test(
+      clean
+    );
 
-  if (!hasRideKeywords && !hasEquipKeywords) return null;
+  const isRide = hasTravelAction && (hasHospitalOrArea || /טרמפ|הסעה|הסעות|מקומות/i.test(clean));
+  if (!isRide && !hasEquipKeywords) return null;
 
   const isNeedRide =
-    /צריך(?:ה|ים)?\s*(?:הסעה|טרמפ|להגיע|לחזור)|מחפש(?:ת|ים)?\s*(?:הסעה|טרמפ|מישהו שנוסע|רכב)|מישהו\s*(?:נוסע|יוצא|חוזר|מגיע)|יש מישהו ש(?:נוסע|יוצא|חוזר)|מי נוסע|מי יוצא|אפשר טרמפ/i.test(
+    /צריך(?:ה|ים)?\s*(?:הסעה|טרמפ|להגיע|לחזור)|מחפש(?:ת|ים)?\s*(?:הסעה|טרמפ|מישהו שנוסע|רכב)|מישהו\s*(?:נוסע|יוצא|חוזר)|יש מישהו ש(?:נוסע|יוצא|חוזר)|מי נוסע|מי יוצא|אפשר טרמפ|need a ride/i.test(
       clean
     );
   const isOfferRide =
-    /(?:אני|אנחנו)\s*(?:נוסע|נוסעת|נוסעים|יוצא|יוצאת|יוצאים|חוזר|חוזרת|מגיע|מגיעה)|יוצא(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|נוסע(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|יש\s*(?:לי|לנו)?\s*\d?\s*מקומ|פנוי(?:ה|ים)?\s*להסיע|יוצא רכב|רכב יוצא/i.test(
+    /(?:אני|אנחנו)\s*(?:נוסע|נוסעת|נוסעים|יוצא|יוצאת|יוצאים|חוזר|חוזרת)|יוצא(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|נוסע(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|יש\s*(?:לי|לנו)?\s*\d?\s*מקומ|פנוי(?:ה|ים)?\s*להסיע|יוצא רכב|רכב יוצא|driving to|offering a ride/i.test(
       clean
     );
 
@@ -1309,10 +1316,8 @@ function classifyHamalLogisticsMessage(text) {
     itemType = 'equipment';
   } else if (isNeedRide) {
     itemType = 'ride_need';
-  } else if (isOfferRide || (hasRideKeywords && !hasEquipKeywords)) {
+  } else if (isOfferRide || isRide) {
     itemType = 'ride_offer';
-  } else if (hasEquipKeywords) {
-    itemType = 'equipment';
   }
 
   let direction = 'כללי';
@@ -1526,28 +1531,48 @@ async function addHamalTaskToSheet(title, owner) {
   }
 }
 
-async function handleHamalBotCommand(text, senderName) {
-  const clean = String(text || '').replace(/@\d+/g, '').replace(/@wado/gi, '').replace(/וואדו/g, '').trim();
+async function handleHamalBotCommand(msg, text, senderName) {
+  const clean = String(text || '')
+    .replace(/@\d+/g, '')
+    .replace(/@wado/gi, '')
+    .replace(/@spendly\s*bot/gi, '')
+    .replace(/וואדו/g, '')
+    .trim();
 
-  // 1. Add task directly to Google Sheets: "משימה <טקסט>" or "!משימה <טקסט>"
-  const addTaskMatch = clean.match(/^(?:!)?משימה(?:\s+חדשה)?[:\s-]+(.+)/i);
-  if (addTaskMatch && addTaskMatch[1].trim().length >= 3) {
-    const taskTitle = addTaskMatch[1].trim();
-    const res = await addHamalTaskToSheet(taskTitle, senderName);
+  // Extract quoted message text if the user replied to a message while tagging the bot
+  const quotedMsg = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+  const quotedText = (
+    quotedMsg?.conversation ||
+    quotedMsg?.extendedTextMessage?.text ||
+    quotedMsg?.imageMessage?.caption ||
+    ''
+  ).trim();
+
+  // 1. Natural action/save request: "תוסיף...", "תשמור...", "תרשום...", "תעדכן...", "משימה..."
+  const isSaveRequest = /^(?:!)?(?:משימה|תוסיף|הוסיף|הוסף|תשמור|שמור|תרשום|רשום|תעדכן|עדכן|לשמור|להוסיף)\b/i.test(
+    clean
+  );
+  if (isSaveRequest) {
+    const cleanAction = clean.replace(/^(?:!)?משימה(?:\s+חדשה)?[:\s-]*/i, '').trim() || clean;
+    const fullRecord = quotedText
+      ? `${cleanAction} | פרטים מההודעה: ${quotedText.replace(/\s+/g, ' ').slice(0, 220)}`
+      : cleanAction;
+    const res = await addHamalTaskToSheet(fullRecord, senderName);
     if (res && res.ok) {
-      return `✅ *משימה חדשה נוספה לגיליון החמ"ל (#${res.id || ''}):*\n• ${taskTitle}\n👤 נפתח ע"י: ${senderName}\n🛡️ לצפייה ועדכון: https://hamal-goa.pages.dev/admin`;
+      const shortDesc = cleanAction.length > 90 ? cleanAction.slice(0, 87) + '...' : cleanAction;
+      return `קיבלתי ✅ ${shortDesc} — נשמר במאגר החמ"ל (#${res.id || ''}).`;
     }
-    return `⚠️ לא הצלחתי לשמור את המשימה בגיליון כרגע (ודאו שה-Apps Script מעודכן לגרסה האחרונה).`;
+    return `קיבלתי ✅ רשמתי אצלי: ${cleanAction}`;
   }
 
   // 2. List open tasks from Google Sheets: "משימות"
   if (/(?:^|\s)(?:!)?משימות(?:\s|$)/i.test(clean)) {
     const sheets = await fetchHamalSheetAdminData();
-    if (!sheets) return `⚠️ לא הצלחתי למשוך את המשימות מהגיליון כרגע.`;
+    if (!sheets) return `⚠️ לא הצלחתי למשוך משימות מהגיליון כרגע.`;
     const openTasks = (sheets.tasks || []).filter((r) => String(r[1] || '') !== 'בוצע');
-    if (openTasks.length === 0) return `✅ אין כרגע משימות פתוחות בגיליון החמ"ל!`;
-    const list = openTasks.map((r) => `• *#${r[0]}* [${r[1] || 'פתוח'}] ${r[3]}${r[4] ? ` (אחראי: ${r[4]})` : ''}`);
-    return [`✅ *תור משימות פתוחות בחמ"ל (${openTasks.length}):*`, ``, ...list, ``, `🛡️ לעדכון: https://hamal-goa.pages.dev/admin`].join('\n');
+    if (openTasks.length === 0) return `✅ אין כרגע משימות פתוחות בגיליון החמ"ל.`;
+    const list = openTasks.map((r) => `• *#${r[0]}* [${r[1] || 'פתוח'}] ${r[3]}${r[4] ? ` (${r[4]})` : ''}`);
+    return [`✅ *משימות פתוחות (${openTasks.length}):*`, ...list].join('\n');
   }
 
   // 3. Live Hamal KPI status from Google Sheets: "סטטוס"
@@ -1557,31 +1582,27 @@ async function handleHamalBotCommand(text, senderName) {
     const openTasks = (sheets.tasks || []).filter((r) => String(r[1] || '') !== 'בוצע').length;
     const openLogistics = getOpenHamalLogisticsItems(36).length;
     return [
-      `📊 *תמונת מצב חיה – חמ"ל קהילת גואה:*`,
-      `• 🩸 רשומים דם והסעות: *${(sheets.blood || []).length}*`,
-      `• 🏥 מתנדבי משמרות בית חולים: *${(sheets.visits || []).length}*`,
-      `• 🚗 רכבים ממופים: *${(sheets.vehicles || []).length}*`,
-      `• 🍲 מערך אוכל (חן כפיר): *${(sheets.food || []).length}*`,
-      `• 📦 בקשות הסעה/ציוד פתוחות בקבוצות: *${openLogistics}*`,
-      `• ✅ משימות חמ"ל פתוחות: *${openTasks}*`,
-      ``,
-      `🛡️ מסך ניהול: https://hamal-goa.pages.dev/admin`,
+      `📊 *סטטוס חמ"ל גואה:*`,
+      `🩸 דם/הסעות: *${(sheets.blood || []).length}* | 🏥 משמרות: *${(sheets.visits || []).length}* | 🚗 רכבים: *${(sheets.vehicles || []).length}* | 🍲 אוכל: *${(sheets.food || []).length}* | 📦 לוגיסטיקה פתוחה: *${openLogistics}* | ✅ משימות: *${openTasks}*`,
     ].join('\n');
   }
 
   // 4. Quick Hospital Location / Info: "מיקום" / "כתובת"
   if (/(?:^|\s)(?:!)?(?:מיקום|כתובת|איפה ויקטור)(?:\s|$)/i.test(clean)) {
-    return [
-      `📍 *מיקום בית חולים ויקטור (Victor Hospital, Margao):*`,
-      `https://maps.google.com/?q=Victor+Hospital+Margao+Goa`,
-      ``,
-      `🔗 *פורטל החמ"ל (דם, משמרות, רכבים, אוכל):*`,
-      `https://hamal-goa.pages.dev`,
-    ].join('\n');
+    return `📍 *בי"ח ויקטור (מרגאו):* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`;
   }
 
-  // Default: full rides & equipment logistics digest
-  return buildHamalLogisticsReply();
+  // 5. Explicit logistics list request (empty tag or "רשימה" / "הסעות" / "נסיעות" / "ציוד" / "לוגיסטיקה")
+  if (
+    clean === '' ||
+    /^(?:!)?(?:רשימה|הסעות|נסיעות|ציוד|לוגיסטיקה|טרמפים|דרישות)\b/i.test(clean)
+  ) {
+    return buildHamalLogisticsReply();
+  }
+
+  // 6. Any other natural tagged message -> concise 1-line ack (NEVER dump long spam!)
+  const shortAck = clean.length > 80 ? clean.slice(0, 77) + '...' : clean;
+  return `קיבלתי ✅ (${shortAck}). לקבלת רשימת הסעות וציוד כתבו *@הבוט רשימה*.`;
 }
 
 async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
@@ -1644,7 +1665,7 @@ async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
   }
 
   if (isMentioned) {
-    const replyText = await handleHamalBotCommand(text, senderName);
+    const replyText = await handleHamalBotCommand(msg, text, senderName);
     try {
       await sock.sendMessage(remoteJid, { text: replyText }, { quoted: msg });
       hamalRepliesSentCount++;
