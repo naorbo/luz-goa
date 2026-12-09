@@ -1184,7 +1184,9 @@ function isHamalSupportGroupSubject(subject) {
     /מערך תמיכה/i.test(s) ||
     (/חמ"?ל/i.test(s) && (/להב|מילר/i.test(s))) ||
     (/מילר/i.test(s) && /להב/i.test(s)) ||
-    (/גללי/i.test(s) && (/מילר|להב|תמיכה/i.test(s)))
+    (/גללי/i.test(s) && (/מילר|להב|תמיכה/i.test(s))) ||
+    (/miller/i.test(s) && /lahav/i.test(s)) ||
+    /general support network/i.test(s)
   );
 }
 
@@ -1550,15 +1552,17 @@ async function handleHamalBotCommand(msg, text, senderName, isInternalHamal) {
     .replace(/וואדו/g, '')
     .trim();
 
-  // In PUBLIC support group ("מערך תמיכה גללי מילר-להב"):
+  // In PUBLIC support group ("Miller-Lahav General Support Network" / "מערך תמיכה גללי מילר-להב"):
   // Strictly logistics/rides to & from Victor Hospital (Margao) ONLY — no internal Hamal commands, no chitchat!
   if (!isInternalHamal) {
-    if (/(?:^|\s)(?:!)?(?:מיקום|כתובת|איפה ויקטור)(?:\s|$)/i.test(clean)) {
-      return `📍 *בי"ח ויקטור (מרגאו):* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`;
+    if (/(?:^|\s)(?:!)?(?:מיקום|כתובת|איפה ויקטור|location|address|map|maps)(?:\s|$)/i.test(clean)) {
+      return `📍 *Victor Hospital (Margao) / בי"ח ויקטור:* https://maps.google.com/?q=Victor+Hospital+Margao+Goa`;
     }
     if (
       clean === '' ||
-      /(?:רשימה|הסעות|נסיעות|ציוד|לוגיסטיקה|טרמפ|ויקטור|מרגאו|מרקגאו|דרישות)/i.test(clean)
+      /(?:רשימה|הסעות|נסיעות|ציוד|לוגיסטיקה|טרמפ|ויקטור|מרגאו|מרקגאו|דרישות|list|rides|ride|shuttle|car|driver|equipment|supplies|food|delivery|logistics|victor|margao|hospital)/i.test(
+        clean
+      )
     ) {
       return buildHamalLogisticsReply();
     }
