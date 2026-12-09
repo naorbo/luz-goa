@@ -33,10 +33,24 @@ let totalMessagesCaptured = 0;
 let radarHitsCount = 0;
 let discoveryHitsCount = 0;
 let bookingsDispatchedCount = 0;
+let hamalItemsCapturedCount = 0;
+let hamalRepliesSentCount = 0;
 let connectionStatus = 'initializing';
 let resolvedWaVersionStr = null;
 let activeUser = null;
 let activeSock = null;
+
+// ============================================================================
+// EMERGENCY HAMAL MODE: Pause all WADO promo/vendor/event alerts
+// Set WADO_ALERTS_PAUSED=false in env to resume normal WADO alerts later.
+// ============================================================================
+const WADO_ALERTS_PAUSED = process.env.WADO_ALERTS_PAUSED !== 'false';
+
+// Emergency Support Group ("מערך תמיכה גללי מילר-להב") — auto-discovered by subject or env override
+let hamalSupportGroupJid = process.env.HAMAL_SUPPORT_GROUP_JID || '';
+let hamalSupportGroupName = 'מערך תמיכה גללי מילר-להב';
+const checkedGroupSubjects = new Map();
+const hamalMemoryItems = [];
 
 // Authorized WADO Operational WhatsApp Groups
 const WADO_BOOKINGS_GROUP_JID =
@@ -163,6 +177,10 @@ function toWhatsAppJid(rawPhone) {
 }
 
 async function dispatchWadoBookingAlert(payload) {
+  if (WADO_ALERTS_PAUSED) {
+    console.log('[Wado Bot] WADO alerts paused (Emergency Hamal mode) — skipping booking/vendor alert.');
+    return { ok: true, paused: true, reason: 'wado_alerts_paused_hamal_mode' };
+  }
   const rawRef = String(payload.referralCode || payload.id || '').replace(/^#/, '');
   const ref = rawRef.replace(/^LUZ-/i, 'WADO-');
   if (ref && processedBookingRefs.has(ref)) {
@@ -406,6 +424,23 @@ try {
     CREATE INDEX IF NOT EXISTS idx_group_date ON messages(group_jid, date_str);
     CREATE INDEX IF NOT EXISTS idx_date ON messages(date_str);
     CREATE INDEX IF NOT EXISTS idx_category ON messages(category);
+
+    CREATE TABLE IF NOT EXISTS hamal_logistics (
+      id TEXT PRIMARY KEY,
+      group_jid TEXT NOT NULL,
+      sender_name TEXT,
+      sender_phone TEXT,
+      item_type TEXT NOT NULL,
+      direction TEXT,
+      summary TEXT NOT NULL,
+      raw_text TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      timestamp INTEGER NOT NULL,
+      date_str TEXT NOT NULL,
+      time_str TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_hamal_status_ts ON hamal_logistics(status, timestamp);
   `);
   console.log(`[Storage] SQLite initialized at ${DB_PATH}`);
 } catch (e) {
@@ -842,6 +877,7 @@ function buildReplyRadarAlert(record) {
 }
 
 async function analyzeAndDispatchReplyRadar(record) {
+  if (WADO_ALERTS_PAUSED) return;
   const hit = buildReplyRadarAlert(record);
   if (!hit) return;
 
@@ -940,6 +976,7 @@ function extractDiscoveryItem(record) {
 }
 
 async function flushDiscoveryQueue(reason = 'batch') {
+  if (WADO_ALERTS_PAUSED) return { ok: true, paused: true, count: 0 };
   if (pendingDiscoveryQueue.length === 0) return { ok: true, count: 0 };
   if (isQuietHoursIST()) {
     console.log(
@@ -1014,6 +1051,7 @@ async function flushDiscoveryQueue(reason = 'batch') {
 }
 
 async function analyzeAndDispatchDiscovery(record) {
+  if (WADO_ALERTS_PAUSED) return;
   const item = extractDiscoveryItem(record);
   if (!item) return;
 
@@ -1113,6 +1151,319 @@ function getMessagesForDate(targetDate) {
   return [];
 }
 
+// ============================================================================
+// HAMAL EMERGENCY LOGISTICS ENGINE ("מערך תמיכה גללי מילר-להב")
+// Tracks rides to/from Victor Hospital (Margao) & equipment/food deliveries.
+// Replies ONLY when tagged/mentioned in the group (no unsolicited spam).
+// ============================================================================
+function isHamalSupportGroupSubject(subject) {
+  const s = String(subject || '').trim();
+  if (!s) return false;
+  return (
+    /מערך תמיכה/i.test(s) ||
+    (/מילר/i.test(s) && /להב/i.test(s)) ||
+    (/גללי/i.test(s) && (/מילר|להב|תמיכה/i.test(s)))
+  );
+}
+
+async function discoverHamalGroupOnConnect(sock) {
+  try {
+    const groups = await sock.groupFetchAllParticipating();
+    for (const [jid, meta] of Object.entries(groups || {})) {
+      const subj = meta?.subject || '';
+      checkedGroupSubjects.set(jid, subj);
+      if (isHamalSupportGroupSubject(subj)) {
+        hamalSupportGroupJid = jid;
+        hamalSupportGroupName = subj;
+        console.log(`🚑 [Hamal Bot] Auto-discovered support group: "${subj}" (${jid})`);
+        return jid;
+      }
+    }
+    if (hamalSupportGroupJid) {
+      console.log(`🚑 [Hamal Bot] Using configured support group JID: ${hamalSupportGroupJid}`);
+    } else {
+      console.log(`ℹ️ [Hamal Bot] Support group "מערך תמיכה גללי מילר-להב" not found yet — will auto-detect on first message.`);
+    }
+  } catch (err) {
+    console.warn('[Hamal Bot] Could not fetch participating groups on connect:', err.message);
+  }
+  return hamalSupportGroupJid;
+}
+
+async function isHamalSupportGroup(sock, remoteJid) {
+  if (!remoteJid || !remoteJid.endsWith('@g.us')) return false;
+  if (hamalSupportGroupJid && remoteJid === hamalSupportGroupJid) return true;
+  if (checkedGroupSubjects.has(remoteJid)) {
+    return isHamalSupportGroupSubject(checkedGroupSubjects.get(remoteJid));
+  }
+  try {
+    const meta = await sock.groupMetadata(remoteJid);
+    const subj = meta?.subject || '';
+    checkedGroupSubjects.set(remoteJid, subj);
+    if (isHamalSupportGroupSubject(subj)) {
+      hamalSupportGroupJid = remoteJid;
+      hamalSupportGroupName = subj;
+      console.log(`🚑 [Hamal Bot] Dynamically matched support group: "${subj}" (${remoteJid})`);
+      return true;
+    }
+  } catch {
+    checkedGroupSubjects.set(remoteJid, '');
+  }
+  return false;
+}
+
+function isBotMentionedInGroup(msg, text) {
+  const ctx =
+    msg.message?.extendedTextMessage?.contextInfo ||
+    msg.message?.imageMessage?.contextInfo ||
+    msg.message?.videoMessage?.contextInfo ||
+    null;
+
+  const mentioned = Array.isArray(ctx?.mentionedJid) ? ctx.mentionedJid : [];
+  if (mentioned.length > 0 && activeUser) {
+    const myPhone = String(activeUser.id || '').split(':')[0].split('@')[0];
+    const myLid = String(activeUser.lid || '').split(':')[0].split('@')[0];
+    for (const mJid of mentioned) {
+      const mNum = String(mJid || '').split(':')[0].split('@')[0];
+      if ((myPhone && mNum === myPhone) || (myLid && mNum === myLid)) {
+        return true;
+      }
+    }
+  }
+
+  // Fallback text triggers so anyone can summon the list even if WA mention uses LID
+  return /(?:@wado\b|וואדו|!רשימה|!הסעות|!ציוד|!לוגיסטיקה|!נסיעות|\/רשימה|\/הסעות)/i.test(text);
+}
+
+function classifyHamalLogisticsMessage(text) {
+  const clean = String(text || '').trim();
+  if (clean.length < 8) return null;
+
+  const hasRideKeywords =
+    /ויקטור|victor|מרגאו|מרקגאו|מארקגאו|margao|בית חולים|ביה"?ח|ביהח|נוסע|נוסעת|נוסעים|יוצא|יוצאת|יוצאים|חוזר|חוזרת|חוזרים|רכב|טרמפ|הסעה|הסעות|מקום ברכב|מקומות פנויים|מקומות ברכב|משמרת|מונית/i.test(
+      clean
+    );
+  const hasEquipKeywords =
+    /ציוד|שקית|שקיות|תיק|תיקים|אוכל|ארוחה|ארוחות|סיר|קופסא|קופסה|תרופות|תרופה|מטען|בגדים|משלוח|להעביר|להביא|לאסוף|איסוף|לשלוח|חבילה|דברים|מבית|מהבית|למשפחה|למשפחות/i.test(
+      clean
+    );
+
+  if (!hasRideKeywords && !hasEquipKeywords) return null;
+
+  const isNeedRide =
+    /צריך(?:ה|ים)?\s*(?:הסעה|טרמפ|להגיע|לחזור)|מחפש(?:ת|ים)?\s*(?:הסעה|טרמפ|מישהו שנוסע|רכב)|מישהו\s*(?:נוסע|יוצא|חוזר|מגיע)|יש מישהו ש(?:נוסע|יוצא|חוזר)|מי נוסע|מי יוצא|אפשר טרמפ/i.test(
+      clean
+    );
+  const isOfferRide =
+    /(?:אני|אנחנו)\s*(?:נוסע|נוסעת|נוסעים|יוצא|יוצאת|יוצאים|חוזר|חוזרת|מגיע|מגיעה)|יוצא(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|נוסע(?:ת|ים)?\s*(?:ל|מ|בעוד|ב-?\d|עכשיו)|יש\s*(?:לי|לנו)?\s*\d?\s*מקומ|פנוי(?:ה|ים)?\s*להסיע|יוצא רכב|רכב יוצא/i.test(
+      clean
+    );
+
+  let itemType = 'equipment';
+  if (hasEquipKeywords && !isOfferRide && !isNeedRide) {
+    itemType = 'equipment';
+  } else if (isNeedRide) {
+    itemType = 'ride_need';
+  } else if (isOfferRide || (hasRideKeywords && !hasEquipKeywords)) {
+    itemType = 'ride_offer';
+  } else if (hasEquipKeywords) {
+    itemType = 'equipment';
+  }
+
+  let direction = 'כללי';
+  if (/חזרה|חוזר|חוזרת|חוזרים|מבי"?ח|מויקטור|ממרגאו|ממרקגאו/i.test(clean)) {
+    direction = 'חזרה מבי"ח ויקטור / מרגאו';
+  } else if (/ויקטור|victor|מרגאו|מרקגאו|margao|לבי"?ח|לבית חולים|ביהח/i.test(clean)) {
+    direction = 'לבי"ח ויקטור / מרגאו';
+  }
+
+  const singleLine = clean.replace(/\s+/g, ' ').trim();
+  const summary = singleLine.length > 160 ? singleLine.slice(0, 157) + '...' : singleLine;
+  return { itemType, direction, summary };
+}
+
+function saveHamalLogisticsItem(item) {
+  hamalItemsCapturedCount++;
+  hamalMemoryItems.push(item);
+  if (hamalMemoryItems.length > 400) hamalMemoryItems.shift();
+
+  if (db) {
+    try {
+      db.prepare(`
+        INSERT OR IGNORE INTO hamal_logistics (
+          id, group_jid, sender_name, sender_phone, item_type, direction,
+          summary, raw_text, status, timestamp, date_str, time_str, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)
+      `).run(
+        item.id,
+        item.groupJid,
+        item.senderName,
+        item.senderPhone,
+        item.itemType,
+        item.direction,
+        item.summary,
+        item.rawText,
+        item.timestamp,
+        item.dateStr,
+        item.timeStr,
+        item.createdAt
+      );
+    } catch (err) {
+      console.error('[Hamal SQLite Error]', err.message);
+    }
+  }
+}
+
+function markHamalItemDone(stanzaId) {
+  if (!stanzaId) return false;
+  let updated = false;
+  for (const it of hamalMemoryItems) {
+    if (it.id === stanzaId) {
+      it.status = 'done';
+      updated = true;
+    }
+  }
+  if (db) {
+    try {
+      const res = db.prepare(`UPDATE hamal_logistics SET status = 'done' WHERE id = ?`).run(stanzaId);
+      if (res && res.changes > 0) updated = true;
+    } catch (err) {
+      console.error('[Hamal SQLite Update Error]', err.message);
+    }
+  }
+  return updated;
+}
+
+function getOpenHamalLogisticsItems(hoursBack = 36) {
+  const cutoffTs = Math.floor(Date.now() / 1000) - hoursBack * 3600;
+  if (db) {
+    try {
+      return db
+        .prepare(
+          `SELECT * FROM hamal_logistics WHERE status = 'open' AND timestamp >= ? ORDER BY timestamp DESC LIMIT 40`
+        )
+        .all(cutoffTs);
+    } catch (err) {
+      console.error('[Hamal SQLite Query Error]', err.message);
+    }
+  }
+  return hamalMemoryItems
+    .filter((i) => i.status === 'open' && i.timestamp >= cutoffTs)
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 40);
+}
+
+function buildHamalLogisticsReply() {
+  const items = getOpenHamalLogisticsItems(36);
+  const ridesOffer = items.filter((i) => (i.item_type || i.itemType) === 'ride_offer');
+  const ridesNeed = items.filter((i) => (i.item_type || i.itemType) === 'ride_need');
+  const equipment = items.filter((i) => (i.item_type || i.itemType) === 'equipment');
+
+  const nowTime = new Date().toLocaleTimeString('he-IL', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  if (items.length === 0) {
+    return [
+      `📋 *ריכוז נסיעות וציוד – ${hamalSupportGroupName}* (${nowTime})`,
+      ``,
+      `אין כרגע דרישות פתוחות להסעות או ציוד ב-36 השעות האחרונות.`,
+      `כתבו בקבוצה אם אתם נוסעים לויקטור/מרגאו, צריכים טרמפ או יש ציוד להעביר — וארכז הכל אוטומטית.`,
+    ].join('\n');
+  }
+
+  const fmt = (list) =>
+    list.map((it) => {
+      const who = it.sender_name || it.senderName || it.sender_phone || it.senderPhone || 'חבר קהילה';
+      const hhmm = String(it.time_str || it.timeStr || '').slice(0, 5);
+      const dir = it.direction && it.direction !== 'כללי' ? ` [${it.direction}]` : '';
+      return `• *${who}* (${hhmm})${dir}: ${it.summary}`;
+    });
+
+  const lines = [
+    `📋 *ריכוז נסיעות וציוד לוגיסטי – ${hamalSupportGroupName}*`,
+    `🕒 מעודכן לשעה ${nowTime} (36 שעות אחרונות)`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+  ];
+
+  if (ridesOffer.length > 0) {
+    lines.push(``, `🚗 *נוסעים / רכבים (ביה"ח ויקטור / מרגאו):*`, ...fmt(ridesOffer));
+  }
+  if (ridesNeed.length > 0) {
+    lines.push(``, `🙋 *מבקשים הסעה / טרמפ:*`, ...fmt(ridesNeed));
+  }
+  if (equipment.length > 0) {
+    lines.push(``, `📦 *ציוד / אוכל / משלוחים להעברה למשפחות:*`, ...fmt(equipment));
+  }
+
+  lines.push(
+    ``,
+    `────────────────────`,
+    `✅ לסימון בקשה כטופלה: השיבו (Reply) על ההודעה המקורית עם *טופל* או ✅.`,
+    `🔗 פורטל החמ"ל: https://hamal-goa.pages.dev`
+  );
+
+  return lines.join('\n');
+}
+
+async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
+  const senderJid = msg.key.participant || msg.participant || remoteJid;
+  const senderPhone = senderJid.split('@')[0];
+  const senderName = msg.pushName || senderPhone;
+  const timestamp = Number(msg.messageTimestamp || Math.floor(Date.now() / 1000));
+  const dateObj = new Date(timestamp * 1000);
+  const dateStr = dateObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const timeStr = dateObj.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' });
+
+  // 1. Check if replying to an earlier logistics item with "טופל" / "done" / ✅
+  const quotedId = msg.message?.extendedTextMessage?.contextInfo?.stanzaId || '';
+  if (quotedId && /^(?:טופל|נלקח|נאסף|בוצע|סגור|הגיע|הועבר|נמסר|done|taken|picked up|✅|👍)/i.test(text)) {
+    const marked = markHamalItemDone(quotedId);
+    if (marked) {
+      console.log(`✅ [Hamal Bot] Marked logistics item ${quotedId} as DONE by ${senderName}`);
+    }
+    return;
+  }
+
+  // 2. Check if someone tagged/mentioned the bot -> reply immediately with organized list
+  if (isBotMentionedInGroup(msg, text)) {
+    const replyText = buildHamalLogisticsReply();
+    try {
+      await sock.sendMessage(remoteJid, { text: replyText }, { quoted: msg });
+      hamalRepliesSentCount++;
+      console.log(`🚑 [Hamal Bot] Replied with logistics summary to ${senderName} in ${hamalSupportGroupName}`);
+    } catch (err) {
+      console.error('[Hamal Bot] Failed to send logistics reply:', err.message);
+    }
+    return;
+  }
+
+  // 3. Otherwise, silently classify & store ride/equipment logistics requests
+  const parsed = classifyHamalLogisticsMessage(text);
+  if (!parsed) return;
+
+  saveHamalLogisticsItem({
+    id: msg.key.id || `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    groupJid: remoteJid,
+    senderName,
+    senderPhone,
+    itemType: parsed.itemType,
+    direction: parsed.direction,
+    summary: parsed.summary,
+    rawText: text,
+    status: 'open',
+    timestamp,
+    dateStr,
+    timeStr,
+    createdAt: new Date().toISOString(),
+  });
+  console.log(
+    `🚑 [Hamal Logistics] Captured [${parsed.itemType}] from ${senderName}: ${parsed.summary.slice(0, 60)}`
+  );
+}
+
 // Built-in HTTP Server
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -1148,6 +1499,11 @@ const server = http.createServer((req, res) => {
             }),
           },
           rules: {
+            wadoAlertsPaused: WADO_ALERTS_PAUSED,
+            hamalEmergencyMode: true,
+            hamalSupportGroup: hamalSupportGroupJid ? `${hamalSupportGroupName} (${hamalSupportGroupJid})` : 'auto-discovering',
+            hamalItemsCapturedCount,
+            hamalRepliesSentCount,
             quietHoursIST: '22:00-08:00',
             isCurrentlyQuietHours: isQuietHoursIST(),
             humanInTheLoopReplyRadar: true,
@@ -1164,6 +1520,26 @@ const server = http.createServer((req, res) => {
           uptimeFormatted: `${Math.floor(uptimeSec / 3600)}h ${Math.floor((uptimeSec % 3600) / 60)}m ${uptimeSec % 60}s`,
           serverTimeIST: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' }),
           groupsMonitored: Object.values(TARGET_GROUPS).map((g) => g.name),
+        },
+        null,
+        2
+      )
+    );
+  }
+
+  // 1b. Hamal Emergency Logistics Endpoint
+  if (req.method === 'GET' && pathname === '/hamal/logistics') {
+    const items = getOpenHamalLogisticsItems(48);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(
+      JSON.stringify(
+        {
+          ok: true,
+          groupName: hamalSupportGroupName,
+          groupJid: hamalSupportGroupJid || null,
+          wadoAlertsPaused: WADO_ALERTS_PAUSED,
+          count: items.length,
+          items,
         },
         null,
         2
@@ -1398,6 +1774,9 @@ function buildDailyDigestHook(targetDateStr) {
 }
 
 async function dispatchDailyDigestToOps(targetDateStr) {
+  if (WADO_ALERTS_PAUSED) {
+    return { ok: true, paused: true, reason: 'wado_alerts_paused_hamal_mode' };
+  }
   const digest = buildDailyDigestHook(targetDateStr);
   await sendOrQueueGroupAlert({
     groupJid: WADO_OPERATIONS_GROUP_JID,
@@ -1524,8 +1903,11 @@ async function startDaemon() {
       activeUser = sock.user;
       activeSock = sock;
       console.log(`\n✅ [WhatsApp Daemon Online] Connected as: ${sock.user?.id || 'LUZ Session'}`);
-      console.log(`📡 Ready & actively capturing community messages 24/7...\n`);
-      void flushPendingAlerts();
+      console.log(`🚑 [Hamal Mode] WADO promo/vendor alerts paused: ${WADO_ALERTS_PAUSED}`);
+      void discoverHamalGroupOnConnect(sock);
+      if (!WADO_ALERTS_PAUSED) {
+        void flushPendingAlerts();
+      }
     } else if (connection === 'close') {
       activeSock = null;
       const statusCode = lastDisconnect?.error?.output?.statusCode;
@@ -1543,19 +1925,13 @@ async function startDaemon() {
     }
   });
 
-  sock.ev.on('messages.upsert', ({ messages }) => {
+  sock.ev.on('messages.upsert', async ({ messages }) => {
     for (const msg of messages) {
       if (!msg || !msg.key) continue;
+      if (msg.key.fromMe) continue;
       const remoteJid = msg.key.remoteJid || '';
 
       if (!remoteJid.endsWith('@g.us') || EXCLUDED_GROUPS.has(remoteJid)) continue;
-
-      const targetConfig = TARGET_GROUPS[remoteJid];
-      if (!targetConfig) continue;
-
-      const senderJid = msg.key.participant || msg.participant || remoteJid;
-      const senderPhone = senderJid.split('@')[0];
-      const senderName = msg.pushName || '';
 
       let text = '';
       let mediaType = 'text';
@@ -1580,6 +1956,20 @@ async function startDaemon() {
       text = (text || '').trim();
       if (!text && mediaType === 'text') continue;
 
+      // Priority: Hamal Emergency Support Group ("מערך תמיכה גללי מילר-להב")
+      if (await isHamalSupportGroup(sock, remoteJid)) {
+        if (text) {
+          await handleHamalGroupMessage(sock, msg, remoteJid, text);
+        }
+        continue;
+      }
+
+      const targetConfig = TARGET_GROUPS[remoteJid];
+      if (!targetConfig) continue;
+
+      const senderJid = msg.key.participant || msg.participant || remoteJid;
+      const senderPhone = senderJid.split('@')[0];
+      const senderName = msg.pushName || '';
       const timestamp = Number(msg.messageTimestamp || Math.floor(Date.now() / 1000));
 
       recordMessage({
