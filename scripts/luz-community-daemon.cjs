@@ -1684,11 +1684,6 @@ async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
     console.log(
       `🚑 [Hamal Logistics] Captured [${parsed.itemType}] in "${grpName}" from ${senderName}: ${parsed.summary.slice(0, 60)}`
     );
-    // Silent emoji reaction (no group spam!) so sender sees immediately that the bot recorded it
-    const reactEmoji = parsed.itemType === 'equipment' ? '📦' : '🚗';
-    try {
-      await sock.sendMessage(remoteJid, { react: { text: reactEmoji, key: msg.key } });
-    } catch {}
   }
 
   if (isMentioned) {
