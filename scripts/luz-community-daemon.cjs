@@ -77,6 +77,10 @@ const HAMAL_SHEETS_API_URL =
   'https://script.google.com/macros/s/AKfycbzzPtmUsI1vEowD4EKaw_rzlLekOPR1aOWTgOwYbqtFVyhdV-YbMMJzgsvZpK2ksTE/exec';
 const HAMAL_ADMIN_KEY = process.env.HAMAL_ADMIN_KEY || 'goa2026';
 
+// Gemini AI for semantic logistics filtering + concrete ride/equipment matching
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
 // Authorized WADO Operational WhatsApp Groups
 const WADO_BOOKINGS_GROUP_JID =
   process.env.WADO_BOOKINGS_GROUP_JID || '120363433275918881@g.us'; // Wado | Booking & Signups
@@ -1303,9 +1307,139 @@ function detectReplyLanguage(cleanText, groupName) {
     : 'he';
 }
 
+function isNoiseOrAnnouncementMessage(text) {
+  const s = String(text || '').trim();
+  if (s.length < 10) return true;
+  // Ignore long community/medical updates, bot intros, and meta-discussions
+  if (s.length > 420) return true;
+  if (
+    /הוספנו לקבוצה עוזר|צירפנו לקבוצה עוזר|we added a quiet helper bot|הודעה לחמל:|הבוט מחובר ועובד|רצינו לשתף עדכון|wanted to share a short update|הילדים מטופלים בבית החולים|the children are being treated at the hospital|חוזרים לפעילות הרגילה|מעגל הורים|סקר/i.test(
+      s
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+async function callGeminiFlash(promptText, expectJson = false) {
+  if (!GEMINI_API_KEY) return null;
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: promptText }] }],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 700,
+        ...(expectJson ? { responseMimeType: 'application/json' } : {}),
+      },
+    };
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      console.warn(`[Gemini AI] HTTP ${res.status}`);
+      return null;
+    }
+    const json = await res.json();
+    const out = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    return out.trim() || null;
+  } catch (err) {
+    console.warn('[Gemini AI] Request failed:', err.message);
+    return null;
+  }
+}
+
+async function aiClassifyHamalMessage(text, senderName) {
+  if (isNoiseOrAnnouncementMessage(text)) return null;
+  const regexResult = classifyHamalLogisticsMessage(text);
+  if (!GEMINI_API_KEY) return regexResult;
+
+  // Quick pre-gate so we don't burn API calls on "תודה!" / "אמן" / "לב"
+  if (
+    !regexResult &&
+    !/ויקטור|victor|מרגאו|מרקגאו|margao|בי"?ח|hospital|מונית|רכב|טרמפ|הסעה|נוסע|יוצא|חוזר|ציוד|קופס|אוכל|ארוח|תרופות|מטען|בגדים|להביא|להעביר|לאסוף|taxi|car|ride|driving|going|food|box|supplies|deliver|bring|pick/i.test(
+      text
+    )
+  ) {
+    return null;
+  }
+
+  const prompt = `You are a strict logistics triage filter for an emergency WhatsApp support group in Goa helping families at Victor Hospital (Margao).
+Classify this message from "${senderName}":
+"""${text}"""
+
+Return ONLY valid JSON with:
+- "type": one of "ride_offer" (someone offering a car/taxi/ride or space for items/people), "ride_need" (someone asking for a ride/lift), "equipment" (someone asking to send/bring/pick up physical items like food, boxes, clothes, meds, chargers), or "ignore" (general updates, medical status updates, bot explanations, thank-yous, discussions, jokes, or anything NOT an actionable ride/delivery).
+- "direction": "to_hospital" | "from_hospital" | "general"
+- "summary": concise 1-line summary in the SAME language as the message (max 110 chars, keeping key time/area/item details).
+
+If there is ANY doubt that it's a general announcement or chat rather than a concrete ride or delivery, return "type": "ignore".`;
+
+  const raw = await callGeminiFlash(prompt, true);
+  if (!raw) return regexResult;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.type === 'ignore') return null;
+    if (!['ride_offer', 'ride_need', 'equipment'].includes(parsed.type)) return null;
+    return {
+      itemType: parsed.type,
+      direction: ['to_hospital', 'from_hospital', 'general'].includes(parsed.direction) ? parsed.direction : 'general',
+      summary: String(parsed.summary || text).replace(/\s+/g, ' ').trim().slice(0, 140),
+    };
+  } catch {
+    return regexResult;
+  }
+}
+
+async function aiBuildHamalMatchesReply(items, lang = 'he') {
+  if (!GEMINI_API_KEY || items.length === 0) return null;
+
+  const nowTime = new Date().toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  const serialized = items.map((it, i) => ({
+    idx: i + 1,
+    type: it.item_type || it.itemType,
+    sender: it.sender_name || it.senderName || 'Member',
+    time: String(it.time_str || it.timeStr || '').slice(0, 5),
+    direction: it.direction || 'general',
+    text: it.summary || it.raw_text || '',
+  }));
+
+  const targetLang = lang === 'en' ? 'English' : 'Hebrew';
+  const portalUrl = lang === 'en' ? 'https://hamal-goa.pages.dev/?lang=en' : 'https://hamal-goa.pages.dev';
+
+  const prompt = `You are the Logistics Coordinator AI for the Goa emergency hospital support group (Victor Hospital, Margao).
+Current time IST: ${nowTime}.
+Below are captured open messages (JSON). FIRST filter out any accidental non-logistics announcements/updates. THEN create concrete, helpful pairings between drivers/taxis (ride_offer) and people needing rides (ride_need) or items needing transport (equipment).
+
+Data:
+${JSON.stringify(serialized, null, 2)}
+
+Write a clean, concise WhatsApp reply strictly in ${targetLang}:
+1. If there is a concrete match between a driver/taxi and a passenger/item, start with:
+   ${lang === 'en' ? '🤝 *Recommended Connections:*' : '🤝 *חיבורים מומלצים עכשיו:*'}
+   Show exact pairings: "*Driver Name* (time/route) ↔ *Requester Name* (item/ride needed) — short actionable reason".
+2. Then list remaining open items concisely under short headers (🚗 / 🙋 / 📦) — 1 short line per real item only. Omit any noise/updates.
+3. If no real rides or deliveries remain after filtering, say clearly there are no open rides or deliveries right now.
+4. End with one short footer line:
+   ${lang === 'en' ? `✅ Reply *done* or ✅ on an item to clear it | 🔗 ${portalUrl}` : `✅ לסימון כטופל: Reply על ההודעה עם *טופל* או ✅ | 🔗 ${portalUrl}`}
+
+Keep it compact, warm, scannable, and under 1200 characters. Use WhatsApp bold (*text*).`;
+
+  return await callGeminiFlash(prompt, false);
+}
+
 function classifyHamalLogisticsMessage(text) {
   const clean = String(text || '').trim();
-  if (clean.length < 10) return null;
+  if (isNoiseOrAnnouncementMessage(clean)) return null;
 
   // Require explicit travel/transport intent (Hebrew + English)
   const hasTravelAction =
@@ -1650,7 +1784,7 @@ async function handleHamalBotCommand(msg, text, senderName, isInternalHamal, rem
         clean
       )
     ) {
-      return buildHamalLogisticsReply(remoteJid, isTestGroup, lang);
+      return await buildSmartLogisticsReply(remoteJid, isTestGroup, lang);
     }
     return null;
   }
@@ -1732,7 +1866,7 @@ async function handleHamalBotCommand(msg, text, senderName, isInternalHamal, rem
       clean
     )
   ) {
-    return buildHamalLogisticsReply(remoteJid, isTestGroup, lang);
+    return await buildSmartLogisticsReply(remoteJid, isTestGroup, lang);
   }
 
   // 6. Any other natural tagged message in internal Hamal -> concise 1-line ack
@@ -1740,6 +1874,22 @@ async function handleHamalBotCommand(msg, text, senderName, isInternalHamal, rem
   return lang === 'en'
     ? `Got it ✅ (${shortAck}). Tag me with *list* for open rides & deliveries.`
     : `קיבלתי ✅ (${shortAck}). לרשימת הסעות וציוד כתבו *@הבוט רשימה*.`;
+}
+
+async function buildSmartLogisticsReply(currentGroupJid, isTestGroup, lang = 'he') {
+  const allItems = getOpenHamalLogisticsItems(36);
+  const items = allItems.filter((it) => {
+    const gJid = it.group_jid || it.groupJid || '';
+    const gName = hamalSupportGroups.get(gJid) || '';
+    const itemIsTest = isTestGroupName(gName);
+    return isTestGroup ? gJid === currentGroupJid : !itemIsTest;
+  });
+
+  if (GEMINI_API_KEY && items.length > 0) {
+    const aiReply = await aiBuildHamalMatchesReply(items, lang);
+    if (aiReply) return aiReply;
+  }
+  return buildHamalLogisticsReply(currentGroupJid, isTestGroup, lang);
 }
 
 async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
@@ -1774,7 +1924,7 @@ async function handleHamalGroupMessage(sock, msg, remoteJid, text) {
   const isExplicitCommand = /^(?:!)?(?:רשימה|הסעות|ציוד|לוגיסטיקה|נסיעות|משימות|משימה|סטטוס|מיקום|כתובת|איפה ויקטור|תוסיף|תשמור|תרשום)(?:!)?(?:$|[\s.,!?:;-])/i.test(
     textWithoutMention
   );
-  const parsed = !isExplicitCommand ? classifyHamalLogisticsMessage(textWithoutMention || text) : null;
+  const parsed = !isExplicitCommand ? await aiClassifyHamalMessage(textWithoutMention || text, senderName) : null;
   if (parsed) {
     saveHamalLogisticsItem({
       id: msg.key.id || `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1866,6 +2016,8 @@ const server = http.createServer((req, res) => {
           rules: {
             wadoAlertsPaused: WADO_ALERTS_PAUSED,
             hamalEmergencyMode: true,
+            aiLogisticsEnabled: Boolean(GEMINI_API_KEY),
+            aiModel: GEMINI_API_KEY ? GEMINI_MODEL : 'regex_fallback',
             hamalSupportGroups: Array.from(hamalSupportGroups.entries()).map(([jid, name]) => `${name} (${jid})`),
             hamalItemsCapturedCount,
             hamalRepliesSentCount,
